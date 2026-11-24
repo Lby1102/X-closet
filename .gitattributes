@@ -1,0 +1,17 @@
+# 统一换行符与二进制判定，避免 Windows / macOS 同学互相改出整文件 diff
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.mp4 binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+
+# Windows 脚本保留 CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf

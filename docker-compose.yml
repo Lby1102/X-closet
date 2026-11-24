@@ -1,0 +1,76 @@
+# X Closet · 一键起全栈（API + Worker + PostgreSQL + Redis）
+#
+#   docker compose up --build
+#   open http://127.0.0.1:8000/docs
+#
+# 演示 04 的两组天气：
+#   XCLOSET_WEATHER_FIXTURES=hot  docker compose up
+#   XCLOSET_WEATHER_FIXTURES=rain docker compose up
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: xcloset
+      POSTGRES_PASSWORD: xcloset
+      POSTGRES_DB: xcloset
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xcloset -d xcloset"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    # 先迁移再起服务：容器重建后表结构与 models 保持一致
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment: &backend-env
+      XCLOSET_DATABASE_URL: postgresql+psycopg2://xcloset:xcloset@db:5432/xcloset
+      XCLOSET_REDIS_URL: redis://redis:6379/0
+      # polling = 独立的 worker 容器轮询数据库（无需 Redis 也能跑）
+      # celery  = Celery + Redis 队列（03 的目标形态）
+      XCLOSET_JOB_BACKEND: polling
+      XCLOSET_PRESET_USERS: u_1,u_demo
+      XCLOSET_WEATHER_FIXTURES: ${XCLOSET_WEATHER_FIXTURES:-}
+      XCLOSET_MEDIA_ROOT: /app/uploads
+    ports:
+      - "8000:8000"
+    volumes:
+      - media:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./backend
+    command: python -m app.guozijun.worker --loop
+    environment: *backend-env
+    volumes:
+      - media:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  media:
