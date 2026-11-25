@@ -275,7 +275,11 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
   }
   const active = flow.kind === 'review' ? (saving ? 2 : 1) : 0;
   return (
-    <section className="panel import" id="import" aria-labelledby="import-title">
+    <section
+      className={flow.kind === 'review' ? 'panel import import-review' : 'panel import'}
+      id="import"
+      aria-labelledby="import-title"
+    >
       <header className="panel-header">
         <div>
           <p className="eyebrow">01 / INTAKE</p>
@@ -346,27 +350,55 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
             每张照片放一件衣物；请先核对颜色来源和标签，再确认入库。
           </p>
         </>
+      ) : flow.kind === 'review' ? (
+        <div className="review-layout">
+          <div className="photo-stage">
+            <div className="photo-card">
+              <div className="photo-display">
+                <Photo file={flow.file} alt="本次选择的衣物" />
+                <div className="status-badge">
+                  {uncertain ? '入库结果待核对' : saving ? '正在确认入库' : '待确认入库'}
+                </div>
+              </div>
+              <div className="photo-info">
+                <small>已选照片</small>
+                <strong>{flow.file.name}</strong>
+              </div>
+            </div>
+          </div>
+          <div className="form-stage">
+            <TagForm
+              key={flow.imageId}
+              suggestions={flow.suggestions}
+              busy={saving}
+              uncertain={uncertain}
+              onConfirm={(tags) => void confirm(tags)}
+            />
+            <button className="text-btn cancel-link" type="button" disabled={saving} onClick={() => reset()}>
+              放弃本次导入
+            </button>
+          </div>
+        </div>
       ) : (
         <>
           <div className="selected">
             <div className="selected-img">
-              <Photo file={flow.kind === 'review' ? flow.file : flow.task.file} alt="本次选择的衣物" />
+              <Photo file={flow.task.file} alt="本次选择的衣物" />
             </div>
             <div className="selected-copy">
               <small>已选照片</small>
-              <strong>{flow.kind === 'review' ? flow.file.name : flow.task.file.name}</strong>
+              <strong>{flow.task.file.name}</strong>
             </div>
             <button className="text-btn" type="button" disabled={saving} onClick={() => reset()}>
               放弃本次导入
             </button>
           </div>
-          {flow.kind === 'working' && (
+          {flow.kind === 'working' ? (
             <p className="progress" role="status">
               <i />
               {flow.message}
             </p>
-          )}
-          {flow.kind === 'failed' && (
+          ) : (
             <>
               <ErrorBox error={flow.error} />
               {flow.error.retryable && (
@@ -375,15 +407,6 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
                 </button>
               )}
             </>
-          )}
-          {flow.kind === 'review' && (
-            <TagForm
-              key={flow.imageId}
-              suggestions={flow.suggestions}
-              busy={saving}
-              uncertain={uncertain}
-              onConfirm={(tags) => void confirm(tags)}
-            />
           )}
         </>
       )}
