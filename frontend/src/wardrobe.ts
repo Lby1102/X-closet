@@ -37,9 +37,10 @@ interface Job {
   error: Problem | null;
   warnings: string[];
 }
-interface Envelope<T> {
+interface ApiReply<T> {
   data: T;
   request_id: string;
+  mockAdapter: boolean;
 }
 export const userId = import.meta.env.VITE_DEMO_USER_ID?.trim() || 'u_demo';
 
@@ -59,7 +60,7 @@ export function asError(e: unknown) {
     ? e
     : new ApiError('暂时无法连接服务，请检查连接后重试。', 'NETWORK_ERROR', true);
 }
-async function call<T>(path: string, signal: AbortSignal, init: RequestInit = {}): Promise<Envelope<T>> {
+async function call<T>(path: string, signal: AbortSignal, init: RequestInit = {}): Promise<ApiReply<T>> {
   const response = await fetch(`/api/v1${path}`, {
     ...init,
     signal,
@@ -77,7 +78,11 @@ async function call<T>(path: string, signal: AbortSignal, init: RequestInit = {}
       response.status,
     );
   }
-  return body;
+  return {
+    data: body.data,
+    request_id: body.request_id,
+    mockAdapter: /^X-Closet-Mock\//i.test(response.headers.get('Server') ?? ''),
+  };
 }
 function jsonPost(data: unknown, headers?: Record<string, string>): RequestInit {
   return {
@@ -183,5 +188,9 @@ export async function recognize(
       reply.request_id,
     );
   }
-  return { imageId: task.imageId, tags: result.tags };
+  // PR #1 has no provenance field in Tags. Its standalone adapter identifies itself in HTTP;
+  // deployments that strip this header or replace its analyzer can declare the mode explicitly.
+  const mode = import.meta.env.VITE_VISION_MODE;
+  const mockVision = mode === 'mock' || (mode !== 'backend' && reply.mockAdapter);
+  return { imageId: task.imageId, tags: result.tags, mockVision };
 }

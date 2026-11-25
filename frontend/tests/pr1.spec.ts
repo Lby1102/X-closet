@@ -15,13 +15,19 @@ test('PR #1 独立 Mock：浏览器经同源代理从上传走到刷新回查', 
   await expect(page.getByText('衣架还是空的')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('01-empty.png'), fullPage: true });
   await page.getByRole('button', { name: '用示例上衣' }).click();
-  await expect(page.getByLabel('颜色', { exact: true })).toBeVisible();
+  const color = page.getByLabel('颜色', { exact: true });
+  await expect(page.getByText('Mock 联调 · 未接入视觉模型')).toBeVisible();
+  await expect(color).toHaveValue('灰蓝'); // Check the automatic suggestion BEFORE any manual edits.
+  await expect(color).toHaveAccessibleDescription(/照片像素估算/);
+  await expect(page.getByLabel('类别')).toHaveValue('');
+  await page.screenshot({ path: testInfo.outputPath('02-review.png'), fullPage: true });
   await page.getByLabel('类别').selectOption('top');
-  await page.getByLabel('颜色', { exact: true }).fill('雾蓝');
+  await color.fill('雾蓝');
+  await expect(color).toHaveAccessibleDescription(/手动填写/);
   await page.getByRole('button', { name: '刷新' }).click();
   await expect(page.getByText('衣架还是空的')).toBeVisible();
   expect(calls).not.toContain('POST /api/v1/garments');
-  await page.screenshot({ path: testInfo.outputPath('02-review.png'), fullPage: true });
+  await expect(color).toHaveValue('雾蓝');
   const saved = page.waitForResponse(
     (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/garments',
   );
@@ -29,6 +35,14 @@ test('PR #1 独立 Mock：浏览器经同源代理从上传走到刷新回查', 
   const response = await saved;
   expect(response.status()).toBe(201);
   const item = (await response.json()).data;
+  expect(item.tags).toEqual({
+    category: 'top',
+    color: '雾蓝',
+    pattern: null,
+    fit: null,
+    warmth: null,
+    style_tags: [],
+  });
   await expect(page.getByRole('heading', { name: '雾蓝 · 上衣' })).toBeVisible();
   await expect(page.getByText(item.garment_id, { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('03-saved.png'), fullPage: true });

@@ -565,6 +565,15 @@ h1 span {
   min-height: 38px;
   font-size: 14px;
 }
+.editor .mock-note {
+  margin: 0 0 12px;
+}
+.field-hint {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
 .editor details {
   margin: 12px 0 0;
 }

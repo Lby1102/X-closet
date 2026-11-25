@@ -34,7 +34,11 @@ export default defineConfig({
       command: 'npm run dev -- --host 127.0.0.1 --port 15173 --strictPort',
       url,
       reuseExistingServer: false,
-      env: { X_CLOSET_API_TARGET: 'http://127.0.0.1:18010', VITE_DEMO_USER_ID: 'u_demo' },
+      env: {
+        X_CLOSET_API_TARGET: 'http://127.0.0.1:18010',
+        VITE_DEMO_USER_ID: 'u_demo',
+        VITE_VISION_MODE: 'auto',
+      },
     },
   ],
 });

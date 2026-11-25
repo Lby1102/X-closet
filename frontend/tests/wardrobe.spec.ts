@@ -44,8 +44,12 @@ test('只在确认时保存，提交所有标签，刷新后以服务端列表�
       return ok(route, g, 201);
     }
   });
-  await selectPhoto(page);
-  await expect(page.getByLabel('颜色', { exact: true })).toHaveValue('white');
+  // Same PNG as the Mock path, but an unmarked backend: preserve its actual response, even white.
+  await page.getByRole('button', { name: '用示例上衣' }).click();
+  const color = page.getByLabel('颜色', { exact: true });
+  await expect(color).toHaveValue('white');
+  await expect(color).toHaveAccessibleDescription(/后端接口/);
+  await expect(page.getByText(/未接入视觉模型/)).toHaveCount(0);
   expect(polls).toHaveLength(2);
   expect(polls[0] - time).toBeGreaterThanOrEqual(1850);
   expect(polls[1] - polls[0]).toBeGreaterThanOrEqual(1850);

@@ -27,8 +27,8 @@ export const job = (status: string, error: object | null = null) => ({
   error,
   warnings: [],
 });
-export const ok = (route: Route, data: unknown, status = 200) =>
-  route.fulfill({ status, json: { data, request_id: 'req_test' } });
+export const ok = (route: Route, data: unknown, status = 200, headers?: Record<string, string>) =>
+  route.fulfill({ status, headers, json: { data, request_id: 'req_test' } });
 export const bad = (route: Route, status = 503) =>
   route.fulfill({
     status,

@@ -3,12 +3,14 @@ import type { FormEvent } from 'react';
 import { ApiError, asError, categories, recognize, validatePhoto, wardrobe, warmths } from './wardrobe';
 import type { AnalysisTask, Category, Garment, Tags } from './wardrobe';
 import { Icon, Photo, SamplePrint } from './Visuals';
+import { estimatePhotoColor } from './photoColor';
 
+type Suggestions = { source: 'mock'; photoColor: string | null } | { source: 'backend'; tags: Tags };
 type Flow =
   | { kind: 'idle' }
   | { kind: 'working'; task: AnalysisTask; message: string }
   | { kind: 'failed'; task: AnalysisTask; error: ApiError }
-  | { kind: 'review'; file: File; imageId: string; tags: Tags };
+  | { kind: 'review'; file: File; imageId: string; suggestions: Suggestions };
 
 export function ErrorBox({ error }: { error: ApiError }) {
   return (
@@ -22,20 +24,24 @@ export function ErrorBox({ error }: { error: ApiError }) {
   );
 }
 function TagForm({
-  tags,
+  suggestions,
   busy,
   uncertain,
   onConfirm,
 }: {
-  tags: Tags;
+  suggestions: Suggestions;
   busy: boolean;
   uncertain: boolean;
-  onConfirm: (tags: Tags) => void;
+  onConfirm: (tags?: Tags) => void;
 }) {
+  const [colorEdited, setColorEdited] = useState(false);
+  const tags = suggestions.source === 'backend' ? suggestions.tags : undefined;
+  const initialColor =
+    suggestions.source === 'mock' ? (suggestions.photoColor ?? '') : suggestions.tags.color;
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (uncertain) {
-      onConfirm(tags);
+      onConfirm(); // Reconcile the previous save; never send a second POST here.
       return;
     }
     const fields = new FormData(e.currentTarget);
@@ -74,11 +80,21 @@ function TagForm({
   return (
     <form onSubmit={submit}>
       <fieldset disabled={busy || uncertain} className="editor">
-        <legend>核对识别标签</legend>
+        <legend>核对衣物标签</legend>
+        {suggestions.source === 'mock' && (
+          <p className="notice mock-note">
+            <strong>Mock 联调 · 未接入视觉模型</strong>
+            <br />
+            模拟标签不带入表单。请选择类别并核对颜色；其他标签选填。
+          </p>
+        )}
         <div className="field-pair">
           <label>
             类别
-            <select name="category" defaultValue={tags.category}>
+            <select name="category" defaultValue={tags?.category ?? ''} required>
+              <option value="" disabled>
+                请选择类别
+              </option>
               {Object.entries(categories).map(([v, label]) => (
                 <option value={v} key={v}>
                   {label}
@@ -90,27 +106,41 @@ function TagForm({
             颜色
             <input
               name="color"
-              defaultValue={tags.color}
+              defaultValue={initialColor}
+              aria-describedby="color-source"
+              placeholder="请填写衣物颜色"
               required
               maxLength={40}
-              onInput={(e) => e.currentTarget.setCustomValidity('')}
+              onInput={(e) => {
+                e.currentTarget.setCustomValidity('');
+                setColorEdited(true);
+              }}
             />
           </label>
         </div>
+        <p className="field-hint" id="color-source">
+          {colorEdited
+            ? '颜色来源：手动填写。'
+            : suggestions.source === 'backend'
+              ? '颜色来源：后端接口，请对照照片核对。'
+              : initialColor
+                ? '颜色来源：照片像素估算，请对照衣物核对。'
+                : '无法可靠估算衣物主色，请手动填写。'}
+        </p>
         <details>
           <summary>更多标签（选填）</summary>
           <div className="field-pair optional">
             <label>
               图案
-              <input name="pattern" defaultValue={tags.pattern ?? ''} maxLength={40} />
+              <input name="pattern" defaultValue={tags?.pattern ?? ''} maxLength={40} />
             </label>
             <label>
               版型
-              <input name="fit" defaultValue={tags.fit ?? ''} maxLength={40} />
+              <input name="fit" defaultValue={tags?.fit ?? ''} maxLength={40} />
             </label>
             <label>
               厚薄
-              <select name="warmth" defaultValue={tags.warmth ?? ''}>
+              <select name="warmth" defaultValue={tags?.warmth ?? ''}>
                 <option value="">未指定</option>
                 {Object.entries(warmths).map(([v, label]) => (
                   <option key={v} value={v}>
@@ -123,7 +153,7 @@ function TagForm({
               风格标签
               <input
                 name="style"
-                defaultValue={tags.style_tags?.join('，') ?? ''}
+                defaultValue={tags?.style_tags?.join('，') ?? ''}
                 placeholder="多个标签用逗号分隔"
                 onInput={(e) => e.currentTarget.setCustomValidity('')}
               />
@@ -168,10 +198,14 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
     setIssue(null);
     setDragging(false);
     try {
-      const result = await recognize(task, ctrl.signal, (message) => {
+      const { imageId, tags, mockVision } = await recognize(task, ctrl.signal, (message) => {
         if (!ctrl.signal.aborted) setFlow({ kind: 'working', task, message });
       });
-      if (!ctrl.signal.aborted) setFlow({ kind: 'review', file: task.file, ...result });
+      if (ctrl.signal.aborted) return;
+      const suggestions: Suggestions = mockVision
+        ? { source: 'mock', photoColor: await estimatePhotoColor(task.file) }
+        : { source: 'backend', tags };
+      if (!ctrl.signal.aborted) setFlow({ kind: 'review', file: task.file, imageId, suggestions });
     } catch (e) {
       if (!ctrl.signal.aborted) setFlow({ kind: 'failed', task, error: asError(e) });
     }
@@ -205,7 +239,7 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
       }
     }
   }
-  async function confirm(tags: Tags) {
+  async function confirm(tags?: Tags) {
     if (flow.kind !== 'review' || savingLock.current) return;
     savingLock.current = true;
     setSaving(true);
@@ -215,9 +249,9 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
     action.current = ctrl;
     try {
       // POST /garments has no idempotency contract: after an ambiguous response, check by image_id before another POST.
-      const garment = uncertain
-        ? (await wardrobe.list(ctrl.signal)).data.items.find((g) => g.image_id === flow.imageId)
-        : (await wardrobe.confirm(flow.imageId, tags, ctrl.signal)).data;
+      const garment = tags
+        ? (await wardrobe.confirm(flow.imageId, tags, ctrl.signal)).data
+        : (await wardrobe.list(ctrl.signal)).data.items.find((g) => g.image_id === flow.imageId);
       if (ctrl.signal.aborted) return;
       if (!garment) {
         setUncertain(false);
@@ -309,7 +343,7 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
           </div>
           <p className="footnote">
             <span />
-            每次识别一件衣物，确认标签后才会加入衣橱。
+            每张照片放一件衣物；请先核对颜色来源和标签，再确认入库。
           </p>
         </>
       ) : (
@@ -345,7 +379,7 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
           {flow.kind === 'review' && (
             <TagForm
               key={flow.imageId}
-              tags={flow.tags}
+              suggestions={flow.suggestions}
               busy={saving}
               uncertain={uncertain}
               onConfirm={(tags) => void confirm(tags)}
