@@ -185,11 +185,40 @@ class DerivedModelTests(unittest.TestCase):
         self.assertIsInstance(profile.explicit, Preferences)
 
     def test_weather_rain_probability_range(self):
-        Weather(apparent_temp_c=20.0, rain_probability=0, wind_kph=1.0, fetched_at="x")
+        Weather(
+            apparent_temp_c=20.0,
+            rain_probability=0,
+            wind_kph=1.0,
+            fetched_at="2026-11-29T10:00:00+08:00",
+        )
         with self.assertRaises(ValidationError):
             Weather(
-                apparent_temp_c=20.0, rain_probability=101, wind_kph=1.0, fetched_at="x"
+                apparent_temp_c=20.0,
+                rain_probability=101,
+                wind_kph=1.0,
+                fetched_at="2026-11-29T10:00:00+08:00",
             )
+
+    def test_weather_accepts_datetime_and_serializes_iso(self):
+        """推荐模块的 Weather 用 datetime，02 要求 ISO 8601 —— 两边都要成立。"""
+        from datetime import datetime, timezone
+
+        moment = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
+        weather = Weather(
+            apparent_temp_c=20.0, rain_probability=10, wind_kph=3.0, fetched_at=moment
+        )
+        self.assertEqual(weather.fetched_at, moment)
+        payload = weather.model_dump(mode="json")
+        self.assertIsInstance(payload["fetched_at"], str)
+        self.assertIn("T", payload["fetched_at"])
+
+        from_string = Weather(
+            apparent_temp_c=20.0,
+            rain_probability=10,
+            wind_kph=3.0,
+            fetched_at="2026-11-29T10:00:00Z",
+        )
+        self.assertEqual(from_string.fetched_at, moment)
 
 
 class EnvelopeTests(unittest.TestCase):
@@ -210,6 +239,88 @@ class EnvelopeTests(unittest.TestCase):
         )
         self.assertEqual(payload["error"]["code"], "INVALID_IMAGE")
         self.assertFalse(payload["error"]["retryable"])
+
+
+class InternalContractTests(unittest.TestCase):
+    """03 的内部交接结构：推荐编排、复核、上下文压缩、趋势。
+
+    这些不在 02 的表格里，但 03 明确规定了形状，是唐睿彬 / 徐宇飞 / 刘博远之间
+    的调用面。放在共享契约里，避免每个人各写一套（PR #2 的 schemas.py 就是这么来的）。
+    """
+
+    def test_compressed_context_shape(self):
+        from app.shared.models import CompressedContext
+
+        context = CompressedContext(
+            scene="commute", preferences=["minimal"], constraints=["不要皮衣"], summary="..."
+        )
+        self.assertEqual(context.scene.value, "commute")
+        self.assertEqual(context.constraints, ["不要皮衣"])
+        self.assertEqual(CompressedContext().preferences, [])
+
+    def test_recommendation_draft_max_two_outfits(self):
+        from app.shared.models import OutfitDraft, RecommendationDraft
+
+        draft = RecommendationDraft(
+            outfits=[
+                OutfitDraft(garment_ids=["g1", "g2"], reason="a"),
+                OutfitDraft(garment_ids=["g3"], reason="b"),
+            ]
+        )
+        self.assertEqual(len(draft.outfits), 2)
+        with self.assertRaises(ValidationError):
+            RecommendationDraft(
+                outfits=[OutfitDraft(garment_ids=[f"g{i}"]) for i in range(3)]
+            )
+
+    def test_outfit_draft_requires_at_least_one_garment(self):
+        from app.shared.models import OutfitDraft
+
+        with self.assertRaises(ValidationError):
+            OutfitDraft(garment_ids=[])
+
+    def test_review_result_shape(self):
+        from app.shared.models import ReviewIssue, ReviewResult
+
+        passed = ReviewResult(passed=True)
+        self.assertEqual(passed.issues, [])
+        failed = ReviewResult(
+            passed=False,
+            issues=[ReviewIssue(garment_id="g_missing", reason="不在衣橱")],
+        )
+        self.assertFalse(failed.passed)
+        self.assertEqual(failed.issues[0].garment_id, "g_missing")
+
+    def test_trend_shape(self):
+        from app.shared.models import Trend
+
+        trend = Trend(summary="极简通勤", tags=["minimal"])
+        self.assertIsNone(trend.image_url)
+        self.assertIsNone(trend.source_url)
+
+    def test_chat_message_alias_and_role_enum(self):
+        from app.shared.models import ChatMessage, ConversationMessage, MessageRole
+
+        self.assertIs(ChatMessage, ConversationMessage)
+        message = ConversationMessage(role="user", text="帮我配一套")
+        self.assertEqual(message.role, MessageRole.user)
+        with self.assertRaises(ValidationError):
+            ConversationMessage(role="system", text="hi")
+
+    def test_new_models_are_exported(self):
+        for name in (
+            "MessageRole",
+            "ChatMessage",
+            "Trend",
+            "CompressedContext",
+            "OutfitDraft",
+            "RecommendationDraft",
+            "ReviewIssue",
+            "ReviewResult",
+        ):
+            self.assertIn(name, models.__all__, name)
+            self.assertTrue(hasattr(contracts, name), name)
+            self.assertTrue(hasattr(schemas, name), name)
 
 
 class AliasModuleTests(unittest.TestCase):

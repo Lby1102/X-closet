@@ -13,7 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import support
 
-from app.guozijun.images import MAX_IMAGE_BYTES, new_image_id
+from app.guozijun.images import (
+    MAX_IMAGE_BYTES,
+    ImageTooLarge,
+    ensure_within_limit,
+    new_image_id,
+)
 
 
 class UploadTests(unittest.TestCase):
@@ -105,6 +110,20 @@ class UploadTests(unittest.TestCase):
 
     def test_image_id_is_unique_across_uploads(self):
         self.assertNotEqual(new_image_id(), new_image_id())
+
+
+class EarlyLimitTests(unittest.TestCase):
+    """超出上限要在**读进内存之前**就拒绝（UploadFile.size 先挡一道）。"""
+
+    def test_declared_size_over_limit_raises_413(self):
+        with self.assertRaises(ImageTooLarge):
+            ensure_within_limit(MAX_IMAGE_BYTES + 1, MAX_IMAGE_BYTES)
+
+    def test_declared_size_unknown_is_allowed(self):
+        ensure_within_limit(None, MAX_IMAGE_BYTES)
+
+    def test_declared_size_within_limit_is_allowed(self):
+        ensure_within_limit(1024, MAX_IMAGE_BYTES)
 
 
 if __name__ == "__main__":  # pragma: no cover

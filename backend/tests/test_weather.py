@@ -110,7 +110,9 @@ class LivePathTests(unittest.TestCase):
         self.assertAlmostEqual(weather.apparent_temp_c, 18.5)
         self.assertEqual(weather.rain_probability, 30)
         self.assertAlmostEqual(weather.wind_kph, 12.0)
-        self.assertIn("T", weather.fetched_at)
+        # 内部是 datetime，JSON 输出是 ISO 8601 字符串（02）
+        self.assertIsNotNone(weather.fetched_at.tzinfo)
+        self.assertIn("T", weather.model_dump(mode="json")["fetched_at"])
 
     def test_second_call_hits_cache(self):
         service, calls = self._service()

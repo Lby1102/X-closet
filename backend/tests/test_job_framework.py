@@ -248,5 +248,67 @@ class WorkerSemanticsTests(unittest.TestCase):
             self.assertTrue(job["error"]["retryable"])
 
 
+class DispatchFailureTests(unittest.TestCase):
+    """03：投递失败由框架补发 queued 任务 —— 不能把已提交的任务弄丢。"""
+
+    def test_dispatch_failure_keeps_job_queued(self):
+        attempts: list[str] = []
+        with support.app_client(job_backend="polling") as (_client, app):
+            services = app.state.services
+
+            def boom(job_id: str) -> None:
+                attempts.append(job_id)
+                raise RuntimeError("broker down")
+
+            services.jobs._dispatch_hook = boom
+
+            async def handler(_ctx):  # noqa: ANN001
+                return {"added_count": 0}
+
+            services.jobs.register("inspiration_collection", handler)
+            job = asyncio.run(
+                services.jobs.submit(
+                    user_id=support.USER,
+                    path="/dispatch/fail",
+                    job_type="inspiration_collection",
+                    params={"style": "minimal"},
+                    idempotency_key="dispatch-1",
+                )
+            )
+            # 投递炸了，但任务还在库里、状态是 queued，调用方拿到的是正常的 Job
+            self.assertEqual(job.status.value, "queued")
+            self.assertEqual(attempts, [job.job_id])
+
+    def test_redispatch_resends_stuck_queued_job(self):
+        with support.app_client(job_backend="polling") as (_client, app):
+            services = app.state.services
+
+            def boom(job_id: str) -> None:
+                raise RuntimeError("broker down")
+
+            services.jobs._dispatch_hook = boom
+
+            async def handler(_ctx):  # noqa: ANN001
+                return {"added_count": 0}
+
+            services.jobs.register("inspiration_collection", handler)
+            job = asyncio.run(
+                services.jobs.submit(
+                    user_id=support.USER,
+                    path="/dispatch/retry",
+                    job_type="inspiration_collection",
+                    params={"style": "minimal"},
+                    idempotency_key="dispatch-2",
+                )
+            )
+            self.assertEqual(services.jobs.redispatch_queued(older_than_seconds=0), 0)
+
+            sent: list[str] = []
+            services.jobs._dispatch_hook = sent.append
+            count = services.jobs.redispatch_queued(older_than_seconds=0)
+            self.assertEqual(count, 1)
+            self.assertEqual(sent, [job.job_id])
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

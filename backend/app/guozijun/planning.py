@@ -92,9 +92,14 @@ class StylistPort(Protocol):
 
 
 class ReviewPort(Protocol):
-    """推荐复核端口（徐宇飞的 ``review.check``）。"""
+    """推荐复核端口（徐宇飞的 ``review.check``）。
 
-    def check(
+    与 03 的 ``await review.check(user_id, draft, weather, profile)`` 同源，只是多日
+    规划按「单日的一串 garment_id」调用，因此这里传展开后的参数；需要接真实实现时用
+    :class:`app.guozijun.ports.ReviewPortAdapter` 翻译一次即可。
+    """
+
+    async def check(
         self,
         *,
         user_id: str,
@@ -266,7 +271,7 @@ def _category_cn(value: str) -> str:
 class RuleReviewer:
     """规则复核：单品必须存在、不能是用户禁忌、厚度与天气不冲突。"""
 
-    def check(
+    async def check(
         self,
         *,
         user_id: str,
@@ -384,7 +389,7 @@ class PlanningService:
                 )
 
         # ⑤ 逐日复核；失败把 issues 交回生成模块修订一次
-        plans = self._review_all(user_id, plans, avoid_tags, known)
+        plans = await self._review_all(user_id, plans, avoid_tags, known)
 
         # ⑥ 保存
         plan_id = new_plan_id()
@@ -458,7 +463,7 @@ class PlanningService:
             )
         return adjusted
 
-    def _review_all(
+    async def _review_all(
         self,
         user_id: str,
         plans: list[_DayPlan],
@@ -468,7 +473,7 @@ class PlanningService:
         """复核全部日期；有问题的日子修订一次，仍不过则 NO_VALID_OUTFIT。"""
         revised: list[_DayPlan] = []
         for item in plans:
-            passed, issues = self.reviewer.check(
+            passed, issues = await self.reviewer.check(
                 user_id=user_id,
                 garment_ids=item.garment_ids,
                 weather=item.weather,
@@ -479,7 +484,7 @@ class PlanningService:
                 logger.info("复核未通过 %s：%s，尝试修订一次", item.date, issues)
                 fixed = [gid for gid in item.garment_ids if gid in known]
                 fixed = list(dict.fromkeys(fixed))
-                passed, issues = self.reviewer.check(
+                passed, issues = await self.reviewer.check(
                     user_id=user_id,
                     garment_ids=fixed,
                     weather=item.weather,

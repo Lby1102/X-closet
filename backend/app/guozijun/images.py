@@ -38,6 +38,7 @@ __all__ = [
     "PNG_MAGIC",
     "ImageService",
     "detect_media_type",
+    "ensure_within_limit",
     "new_image_id",
 ]
 
@@ -66,6 +67,18 @@ def detect_media_type(data: bytes) -> str | None:
 def new_image_id() -> str:
     """``img_`` + 12 位十六进制：跨用户唯一，符合 02 的 string ID。"""
     return f"img_{uuid.uuid4().hex[:12]}"
+
+
+def ensure_within_limit(size: int | None, max_bytes: int = MAX_IMAGE_BYTES) -> None:
+    """按**声明长度**提前拒绝超大文件，避免把 10 MB 以上读进内存再说 413。
+
+    ``UploadFile.size`` 在 Starlette 里由 multipart 解析器给出；拿不到（``None``）时
+    留给 :meth:`ImageService.add` 按实际字节数校验。
+    """
+    if isinstance(size, int) and size > max_bytes:
+        raise ImageTooLarge(
+            f"单张图片上限 {max_bytes // (1024 * 1024)} MB，本次 {size} 字节"
+        )
 
 
 class ImageService:
@@ -111,18 +124,27 @@ class ImageService:
         )
         image_url = self.storage.url_for(storage_key)
 
-        with self.db.session() as session:
-            session.add(
-                ImageRow(
-                    image_id=image_id,
-                    user_id=user_id,
-                    storage_key=storage_key,
-                    image_url=image_url,
-                    media_type=media_type,
-                    size_bytes=len(payload),
-                    created_at=now_utc_naive(),
+        try:
+            with self.db.session() as session:
+                session.add(
+                    ImageRow(
+                        image_id=image_id,
+                        user_id=user_id,
+                        storage_key=storage_key,
+                        image_url=image_url,
+                        media_type=media_type,
+                        size_bytes=len(payload),
+                        created_at=now_utc_naive(),
+                    )
                 )
-            )
+        except Exception:
+            # 元数据没落库就删掉已写入的对象，避免留下孤儿文件
+            try:
+                self.storage.delete(storage_key)
+            except Exception:  # pragma: no cover - 清理失败不掩盖原始错误
+                logger.warning("回滚图片对象失败 storage_key=%s", storage_key)
+            raise
+
         logger.info("图片已保存 user=%s image=%s size=%s", user_id, image_id, len(payload))
         return Image(
             image_id=image_id,

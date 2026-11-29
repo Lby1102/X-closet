@@ -180,7 +180,9 @@ $env:XCLOSET_WEATHER_FIXTURES = "off"    # 模拟故障 -> WEATHER_UNAVAILABLE
 
 ---
 
-## 8. 与刘博远模块（PR #1）的对接
+## 8. 与其他模块的对接
+
+### 8.1 刘博远（PR #1：识别 / 衣橱 / 趋势 / 记忆）
 
 他的 PR 留了四个接入点，我这边对上三个：
 
@@ -194,18 +196,40 @@ $env:XCLOSET_WEATHER_FIXTURES = "off"    # 模拟故障 -> WEATHER_UNAVAILABLE
 `garment_analysis` 已自动切到**他的真实识别实现**（`/healthz` 的 `handlers` 字段可见
 `"garment_analysis": "liuboyuan"`）。关掉桥接：`XCLOSET_LIUBOYUAN_BRIDGE=0`。
 
+### 8.2 唐睿彬（PR #2：推荐编排 / 上下文压缩）
+
+他没有骨架可依，自己复制了一套 `Job` / `Weather` / `Profile`，还建了第二个 FastAPI 应用。
+收敛方案写在 [docs/对接-推荐模块-PR2.md](docs/对接-推荐模块-PR2.md)，要点：
+
+- **共享模型已补齐**他要的 `RecommendationDraft` / `ReviewResult` / `ReviewIssue` /
+  `Trend` / `CompressedContext` / `ChatMessage`，他删掉 `schemas.py` 改 import 即可；
+- **端口适配器** [app/guozijun/ports.py](app/guozijun/ports.py) 把 03 形状的
+  `stylist.propose(user_id, input, context, review?)` 与
+  `review.check(user_id, draft, weather, profile)` 翻成多日规划内部端口；
+- 他的 `RecommendationService.generate()` / `context.py` 是真实工作量，**不需要重写**，
+  只需删掉 `main.py` 与 `InMemoryJobStore`，改成注册一个 `recommendation` handler；
+- `Weather.fetched_at` 已改成同时接受 `datetime` 与 ISO 字符串（他的模型用 datetime，
+  02 要求输出 ISO），两边都不用改。
+
+### 8.3 徐宇飞（复核 + 前端）
+
+`review.check` 用 §8.2 的 `ReviewPortAdapter` 直接接；前端按 `/docs` 接，
+17 个端点全部可用。
+
 ---
 
 ## 9. 测试
 
 ```powershell
 cd backend
-python -m unittest discover -s tests -q     # 215 个（其中 112 个是刘博远的）
+python -m unittest discover -s tests -q     # 239 个（其中 112 个是刘博远的）
 python -m pytest -q                          # 等价
 ```
 
-我的 103 个覆盖：共享契约字段与序列化、上传四类错误、幂等/超时/原子认领/超时清理、
-天气字段映射与缓存、多日规划的 7 种分支、17 个操作的 OpenAPI 完整性、以及三个接入点。
+我的 127 个覆盖：共享契约字段与序列化、上传四类错误、幂等/超时/原子认领/超时清理/
+投递补发、天气字段映射与缓存、多日规划的 7 种分支、17 个操作的 OpenAPI 完整性、
+三个接入点（刘博远的共享模型+ImageStore+JobContext）、以及把 03 形状的
+生成/复核函数接进规划模块的端口适配器。
 
 ---
 

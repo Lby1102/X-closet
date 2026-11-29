@@ -19,10 +19,11 @@
 from __future__ import annotations
 
 from datetime import date as DateType
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 __all__ = [
     "API_PREFIX",
@@ -34,8 +35,10 @@ __all__ = [
     "AssistantRouteResponse",
     "Candidate",
     "Category",
+    "ChatMessage",
     "CollectInspirationsRequest",
     "CollectResult",
+    "CompressedContext",
     "ConversationMessage",
     "CreateGarmentRequest",
     "CreateInspirationRequest",
@@ -54,7 +57,9 @@ __all__ = [
     "JobStatus",
     "JobType",
     "MemoryUpdateResult",
+    "MessageRole",
     "Outfit",
+    "OutfitDraft",
     "PlanCreateRequest",
     "PlanDay",
     "PlanDayResult",
@@ -64,9 +69,13 @@ __all__ = [
     "Profile",
     "Recommendation",
     "RecommendationCreateRequest",
+    "RecommendationDraft",
+    "ReviewIssue",
+    "ReviewResult",
     "Scene",
     "Season",
     "Tags",
+    "Trend",
     "TryOnCreateRequest",
     "TryOnResult",
     "UpdateGarmentRequest",
@@ -151,6 +160,13 @@ class AssistantAction(str, Enum):
     tryon = "tryon"
     plan = "plan"
     clarify = "clarify"
+
+
+class MessageRole(str, Enum):
+    """02 · messages 的 role：user | assistant"""
+
+    user = "user"
+    assistant = "assistant"
 
 
 # --------------------------------------------------------------------------- #
@@ -292,14 +308,81 @@ class Weather(_Model):
 
     前四个字段是 03 明文要求；``city`` / ``date`` 是扩展字段，用于把天气快照
     随推荐/规划结果一起存库（03：「结果使用的天气快照随推荐存 SQL」）。
+
+    ``fetched_at`` 用 ``datetime`` 承接（推荐模块的 Weather 模型也是 datetime），
+    但序列化到 JSON 时是 **ISO 8601 字符串**（02 的要求），两边都不吃亏。
     """
 
     apparent_temp_c: float
     rain_probability: int = Field(ge=0, le=100)
     wind_kph: float = Field(ge=0)
-    fetched_at: str
+    fetched_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
     city: str | None = None
     date: DateType | None = None
+
+    @field_validator("fetched_at", mode="before")
+    @classmethod
+    def _parse_fetched_at(cls, value: Any) -> Any:
+        """接受 ISO 8601 字符串或 datetime，统一成带时区的 datetime。"""
+        if value is None:
+            return datetime.now(timezone.utc)
+        if isinstance(value, str):
+            text = value.strip().replace("Z", "+00:00")
+            parsed = datetime.fromisoformat(text)
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        if isinstance(value, datetime) and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+
+class Trend(_Model):
+    """03 · 趋势检索返回的案例：含图片、摘要与来源。"""
+
+    summary: str
+    image_url: str | None = None
+    source_url: str | None = None
+    tags: list[str] = Field(default_factory=list)
+
+
+class CompressedContext(_Model):
+    """03 · ``context.compress(messages)`` 的返回：场景、偏好、约束、摘要。
+
+    图片、天气与单品 ID **不**走压缩，单独按结构化字段传递（03 明文要求）。
+    """
+
+    scene: Scene | None = None
+    preferences: list[str] = Field(default_factory=list)
+    constraints: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+class OutfitDraft(_Model):
+    """03 · 复核前的搭配草案（尚未保存，因此没有 outfit_id）。"""
+
+    garment_ids: list[str] = Field(min_length=1)
+    reason: str = ""
+
+
+class RecommendationDraft(_Model):
+    """03 · ``stylist.propose(...)`` 的返回：草案最多两套（02：默认给两套）。"""
+
+    outfits: list[OutfitDraft] = Field(default_factory=list, max_length=2)
+
+
+class ReviewIssue(_Model):
+    """03 · 复核问题：指出具体单品与原因，供生成模块按 issues 修订。"""
+
+    garment_id: str
+    reason: str
+
+
+class ReviewResult(_Model):
+    """03 · ``review.check(...)`` 的返回：``{passed: bool, issues: [...]}``。"""
+
+    passed: bool
+    issues: list[ReviewIssue] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -349,8 +432,12 @@ class CollectInspirationsRequest(_Request):
 class ConversationMessage(_Request):
     """02 · messages 的一项：role=user | assistant，text:string。"""
 
-    role: str = Field(pattern="^(user|assistant)$")
-    text: str
+    role: MessageRole
+    text: str = Field(min_length=1)
+
+
+#: 兼容别名：推荐模块内部习惯把 messages 的项叫 ``ChatMessage``
+ChatMessage = ConversationMessage
 
 
 class RecommendationCreateRequest(_Request):

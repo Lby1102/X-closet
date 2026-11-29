@@ -200,7 +200,8 @@ class JobService:
             user_id=user, path=route, key=key, job_type=type_value, payload=payload, digest=digest
         )
         if created:
-            self._dispatch(job_id)
+            # 投递失败不能把已经提交的任务弄丢：03 要求「投递失败由框架补发 queued 任务」
+            self.dispatch_safely(job_id)
         logger.info(
             "任务%s user=%s type=%s job=%s", "创建" if created else "复用",
             user, type_value, job_id,
@@ -470,23 +471,69 @@ class JobService:
             )
             return int(result.rowcount or 0)
 
+    def redispatch_queued(
+        self, *, older_than_seconds: float = 30.0, limit: int = 50
+    ) -> int:
+        """补发停在 ``queued`` 的任务（03：投递失败由框架补发）。
+
+        典型场景：Celery broker 抖动导致 `send_task` 失败，任务已经落库但没人消费。
+        由运维命令 ``python -m app.guozijun.worker --requeue`` 或定时任务调用。
+        ``polling`` 后端不需要（Worker 自己轮询），直接返回 0。
+        """
+        if self._dispatch_hook is None and self.backend != "celery":
+            return 0
+        cutoff = now_utc_naive() - timedelta(seconds=older_than_seconds)
+        with self.db.session() as session:
+            job_ids = list(
+                session.scalars(
+                    select(JobRow.job_id)
+                    .where(
+                        JobRow.status == JobStatus.queued.value,
+                        JobRow.created_at < cutoff,
+                    )
+                    .order_by(JobRow.created_at)
+                    .limit(limit)
+                )
+            )
+        sent = 0
+        for job_id in job_ids:
+            if self.dispatch_safely(job_id):
+                sent += 1
+        return sent
+
+    def dispatch_safely(self, job_id: str) -> bool:
+        """投递并吞掉投递层异常；返回是否真的交出去过。
+
+        任务行已经在库里且状态是 ``queued``，投递失败只是「暂时没人消费」，
+        交给 :meth:`redispatch_queued` 补发即可，不能让 HTTP 调用方看到 500。
+        """
+        try:
+            return self._dispatch(job_id)
+        except Exception as exc:
+            logger.warning("任务投递失败，保持 queued 等待补发 job=%s err=%s", job_id, exc)
+            return False
+
     # ------------------------------------------------------------------ #
     # 投递
     # ------------------------------------------------------------------ #
-    def _dispatch(self, job_id: str) -> None:
+    def _dispatch(self, job_id: str) -> bool:
+        """把任务交给执行后端；返回是否发生了投递动作。"""
         if self._dispatch_hook is not None:
             self._dispatch_hook(job_id)
-            return
+            return True
         if self.backend == "inline":
             task = asyncio.create_task(self._guarded_execute(job_id))
             # 持有引用，避免任务被 GC
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
-        elif self.backend == "celery":
+            return True
+        if self.backend == "celery":
             from app.guozijun.worker import enqueue_job
 
             enqueue_job(job_id, settings=self.settings)
+            return True
         # polling：什么都不做，Worker 轮询时自然认领
+        return False
 
     async def _guarded_execute(self, job_id: str) -> None:
         try:

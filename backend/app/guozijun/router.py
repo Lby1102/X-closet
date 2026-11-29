@@ -14,6 +14,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, File, Header, Request, UploadFile, status
 
 from app.core.deps import get_current_user, get_images, get_jobs
+from app.guozijun.images import ensure_within_limit
 from app.shared.models import Envelope, Image, Job, PlanCreateRequest
 
 router = APIRouter(tags=["郭子骏"])
@@ -37,6 +38,8 @@ async def upload_image(
     user_id: str = Depends(get_current_user),
 ) -> dict[str, Any]:
     """02：JPEG / PNG，≤ 10 MB；超限 413，无法解码 422。"""
+    # 先按声明长度挡掉超大文件，避免把 10 MB 以上读进内存
+    ensure_within_limit(getattr(file, "size", None), request.app.state.settings.max_image_bytes)
     data = await file.read()
     image = await get_images(request).add(
         user_id, data, content_type=file.content_type

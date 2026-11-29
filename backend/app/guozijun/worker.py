@@ -196,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--once", action="store_true", help="跑完当前队列就退出")
     group.add_argument("--loop", action="store_true", help="常驻轮询")
     group.add_argument("--sweep", action="store_true", help="只清理 running 超时任务")
+    group.add_argument(
+        "--requeue", action="store_true", help="补发停在 queued 的任务（celery 投递失败时）"
+    )
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--limit", type=int, default=100)
     args = parser.parse_args(argv)
@@ -212,6 +215,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.sweep:
         count = service.jobs.sweep_stale()
         print(f"清理超时任务 {count} 个", flush=True)
+        return 0
+
+    if args.requeue:
+        count = service.jobs.redispatch_queued(older_than_seconds=0)
+        print(f"补发任务 {count} 个", flush=True)
         return 0
 
     if args.loop:
