@@ -1,5 +1,9 @@
 # 对接说明：唐睿彬推荐模块（PR #2）→ 后端骨架
 
+> **状态：已落地**（分支 `feat/guozijun-unified-entry`）。代码已迁到 `backend/app/tangruibin/`，
+> 由 `app/guozijun/bootstrap.py` 装配成 `recommendation` handler；本文保留为当时的对接依据，
+> 最新的端口与启动方式见 [统一数据源与装配入口.md](统一数据源与装配入口.md)。
+
 > 适用对象：唐睿彬、刘博远（审核）、徐宇飞（复核）。
 > 结论先说：PR #2 的业务逻辑可以直接用，但**目录与契约需要收敛到骨架**，否则合并后
 > 仓库里会有两个 FastAPI 应用、三套 `Job`，联调时不知道跑哪个。

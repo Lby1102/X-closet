@@ -1,12 +1,24 @@
 """服务装配：一个对象持有全部服务，``create_app()`` 与 Worker 共用。
 
-分工（01 文档）：
-    * 郭子骏负责**通用任务存取与 Worker 框架**，各功能负责人实现**任务处理函数**；
-    * 所以这里只装配框架与我的四块，其他模块的 handler 由他们自己 ``register``。
+这是全组唯一的**装配入口**（其它模块不要自己再建 FastAPI app）：
 
-骨架阶段为让前端能跑通全链路，14 个非我负责的端点先注册**契约占位实现**（MOCK）；
-刘博远的 ``app.liuboyuan`` 存在时，``garment_analysis`` 会自动切换到他的真实实现，
-不需要改任何代码 —— 这就是「接入点」。
+    app/main.py:create_app()
+        -> build_services(settings)                    # 本文件
+            -> JobService + 我的四块（images / jobs / weather / planning）
+            -> app/api/legacy_bridge.build_module()     # 刘博远：识别/衣橱/趋势/记忆
+                （注入 SQL 端口：garments / profiles / feedbacks / inspirations）
+            -> app/integration/review.SqlWardrobeReview # 复核端口（默认，可替换）
+            -> app/tangruibin.register()               # 唐睿彬：推荐编排
+        -> 17 个端点（app/api/contract_routes.py + app/guozijun/router.py）
+
+数据源只有一份：
+    * 衣橱 = ``garments`` 表，读写都经 ``app.db.repositories``；
+    * 推荐、复核、多日规划都通过 ``services.wardrobe``（刘博远的 ``WardrobeService``）
+      读同一张表，不存在第二份内存衣橱；
+    * 偏好 = ``profiles.explicit``，反馈 = ``feedbacks``，画像 = ``profiles``。
+
+换实现只改这里：
+    build_services(settings, review=徐宇飞的检查器, stylist=唐睿彬的生成器)
 """
 
 from __future__ import annotations
@@ -40,17 +52,37 @@ class Services:
     planning: PlanningService
     #: ``app.guozijun.worker.WorkerLoop``（惰性导入，避免 ``python -m ...worker`` 重复加载）
     worker: Any = None
-    #: job_type -> 实现来源（"liuboyuan" / "mock" / "guozijun"），联调时一眼看出接了谁
+    #: job_type -> 实现来源（"liuboyuan" / "tangruibin" / "mock" / "guozijun"）
     handlers: dict[str, str] = field(default_factory=dict)
+
+    # ---- 业务模块服务（装配完成后可读；不可用时为 None） ------------------ #
+    #: 刘博远 WardrobeService（底层 SqlGarmentRepository，读 garments 表）
+    wardrobe: Any = None
+    #: 刘博远 ClosetSearchService（以图搜衣）
+    closet: Any = None
+    #: 刘博远 GarmentRecognitionService（识别）
+    recognition: Any = None
+    #: 刘博远 MemoryService（画像/偏好，读写 profiles / feedbacks）
+    memory: Any = None
+    #: 刘博远 TrendsService（趋势）
+    trends: Any = None
+    #: 唐睿彬 RecommendationService（推荐编排）
+    recommendation: Any = None
+    #: 复核端口：默认 SqlWardrobeReview，可换徐宇飞的 review.check
+    review: Any = None
 
     def close(self) -> None:
         self.db.dispose()
 
 
 def build_services(
-    settings: Settings | None = None, *, start_worker: bool = False
+    settings: Settings | None = None,
+    *,
+    start_worker: bool = False,
+    review: Any = None,
+    stylist: Any = None,
 ) -> Services:
-    """装配框架 + 我的四块，并注册全部任务处理函数。"""
+    """装配框架 + 各模块，并注册全部任务处理函数。"""
     conf = settings or get_settings()
     db = Database(conf.resolved_database_url, echo=conf.sql_echo)
     if conf.uses_sqlite:
@@ -70,7 +102,12 @@ def build_services(
         weather=weather,
         planning=planning,
     )
-    _register_handlers(services)
+    # 1) 骨架自己的实现（多日规划）
+    _register_own_handlers(services)
+    # 2) 各模块装配：真实 handler + 服务实例
+    _assemble_modules(services, review=review, stylist=stylist)
+    # 3) 仍没有实现的端点才装契约占位（避免「先占位再覆盖」的重复注册告警）
+    _register_mock_handlers(services)
 
     if start_worker and conf.job_backend == "polling":
         # 惰性导入：worker 模块会 import 本文件，顶层导入会让 `python -m app.guozijun.worker`
@@ -82,38 +119,74 @@ def build_services(
 
 
 # --------------------------------------------------------------------------- #
-# 任务处理函数
+# 各模块装配
 # --------------------------------------------------------------------------- #
-def _register_handlers(services: Services) -> None:
-    from app.api.mock_handlers import MOCK_HANDLERS
+def _assemble_modules(
+    services: Services, *, review: Any = None, stylist: Any = None
+) -> None:
+    """把刘博远 / 徐宇飞（复核）/ 唐睿彬的模块接到骨架。"""
+    module = None
+    try:
+        from app.api.legacy_bridge import build_handlers, build_module
 
-    # 我的：多日规划（真实实现）
+        module = build_module(services)
+    except Exception as exc:  # pragma: no cover - 模块缺失/接口漂移
+        logger.info("刘博远模块桥接跳过：%s", exc)
+        module = None
+
+    if module is not None:
+        services.wardrobe = module.wardrobe
+        services.closet = module.closet
+        services.recognition = module.recognition
+        services.memory = module.memory
+        services.trends = module.trends
+
+        try:
+            handlers = build_handlers(services, module)
+        except Exception as exc:  # pragma: no cover
+            logger.warning("刘博远任务处理函数装配失败：%s", exc)
+            handlers = {}
+        for job_type, handler in handlers.items():
+            services.jobs.register(job_type, handler)
+            services.handlers[job_type] = "liuboyuan"
+
+        from app.integration.review import SqlWardrobeReview
+
+        services.review = review or SqlWardrobeReview(module.wardrobe)
+    elif review is not None:
+        services.review = review
+
+    # 推荐编排：依赖上面的 wardrobe / memory / trends / review
+    if services.wardrobe is None:
+        logger.info("衣橱服务不可用，推荐编排继续使用契约占位实现")
+        return
+    try:
+        from app.tangruibin import register as register_recommendation
+
+        if register_recommendation(services) is not None:
+            services.handlers["recommendation"] = "tangruibin"
+    except Exception as exc:  # pragma: no cover - 推荐模块缺失/接口漂移
+        logger.warning("推荐模块装配失败，继续使用占位实现：%s", exc)
+
+
+# --------------------------------------------------------------------------- #
+# 任务处理函数（骨架自己的 + 契约占位）
+# --------------------------------------------------------------------------- #
+def _register_own_handlers(services: Services) -> None:
+    """我的：多日规划（真实实现）。"""
     services.jobs.register(JobType.plan, _plan_handler(services))
     services.handlers[JobType.plan.value] = "guozijun"
 
-    # 别人的：先装契约占位，刘博远的模块在就换成他的真实实现
-    bridged = _try_bridge(services)
+
+def _register_mock_handlers(services: Services) -> None:
+    """别人的：模块没接上时才装契约占位。"""
+    from app.api.mock_handlers import MOCK_HANDLERS
+
     for job_type, factory in MOCK_HANDLERS.items():
-        if job_type in bridged:
+        if services.jobs.has_handler(job_type):
             continue
         services.jobs.register(job_type, factory(services))
         services.handlers[job_type] = "mock"
-    for job_type, handler in bridged.items():
-        services.jobs.register(job_type, handler)
-        services.handlers[job_type] = "liuboyuan"
-
-
-def _try_bridge(services: Services) -> dict[str, Any]:
-    try:
-        from app.api.legacy_bridge import build_handlers
-
-        handlers = build_handlers(services)
-    except Exception as exc:  # pragma: no cover - 对方模块缺失/接口漂移
-        logger.info("未启用刘博远模块桥接：%s", exc)
-        return {}
-    if handlers:
-        logger.info("已桥接刘博远模块的任务类型：%s", ", ".join(sorted(handlers)))
-    return handlers
 
 
 def _plan_handler(services: Services):

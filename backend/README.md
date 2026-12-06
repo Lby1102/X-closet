@@ -3,8 +3,10 @@
 后端公共基础：**共享契约 · 图片上传 · 任务框架 · 数据库 · 天气 · 多日规划**。
 其他模块（识别/衣橱、推荐、试穿、反馈、路由）在这里实现任务处理函数即可接入。
 
-> 状态：骨架 PR。17 个端点全部可调用；非我负责的 14 个是**契约占位实现（Mock）**，
-> 请求/响应结构与 02 完全一致，负责人替换实现时前端不用改。
+> 状态：骨架 + 模块装配。17 个端点全部可调用；识别/衣橱/趋势/记忆（刘博远）、
+> 推荐编排（唐睿彬）、复核端口（默认 SQL 版，可换徐宇飞）已经接进**同一套 SQL 数据源**，
+> 其余端点仍是**契约占位实现（Mock）**，负责人替换时前端不用改。
+> 装配与数据源位置见 [docs/统一数据源与装配入口.md](docs/统一数据源与装配入口.md)。
 
 ---
 
@@ -37,12 +39,16 @@ backend/
   app/
     shared/        02/03 的共享契约（Pydantic 唯一真源）
     core/          配置、数据库会话、鉴权、错误与响应包装、时间
-    db/            SQLAlchemy 表 + 读写函数（repositories）
+    db/            SQLAlchemy 表 + 读写函数（repositories，衣橱的唯一读写入口）
     guozijun/      我的四块：images / jobs / weather / planning（+ worker、router）
-    api/           其余 14 个端点的契约占位（Mock）+ 刘博远模块桥接
-    main.py        create_app()
+    integration/   SQL 端口 + 复核端口（把各模块的端口接到同一批表上）
+    liuboyuan/     刘博远：识别 / 衣橱 / 趋势 / 记忆（已注入 SQL 存储）
+    tangruibin/    唐睿彬：推荐编排 + 上下文压缩（register 后成为 recommendation handler）
+    api/           其余端点的契约占位（Mock）+ 刘博远模块桥接
+    main.py        create_app()：唯一启动入口
   alembic/         数据库迁移（0001_initial_schema 建全部表）
-  tests/           103 个用例（与刘博远的 112 个一起跑，共 215 个）
+  tests/           247 个用例（与刘博远/唐睿彬的用例一起跑）
+  docs/            对接说明（推荐模块 PR2、统一数据源与装配入口）
   scripts/         演示数据
   Dockerfile / requirements*.txt / pytest.ini / .env.example
 docker-compose.yml  api + worker + postgres + redis
@@ -182,39 +188,46 @@ $env:XCLOSET_WEATHER_FIXTURES = "off"    # 模拟故障 -> WEATHER_UNAVAILABLE
 
 ## 8. 与其他模块的对接
 
+> 装配入口只有一处：`app/guozijun/bootstrap.py:build_services()`；数据源与端口位置见
+> [docs/统一数据源与装配入口.md](docs/统一数据源与装配入口.md)。
+
 ### 8.1 刘博远（PR #1：识别 / 衣橱 / 趋势 / 记忆）
 
-他的 PR 留了四个接入点，我这边对上三个：
+他的 PR 留了四个接入点，现在四个全部对上：
 
 | 接入点 | 状态 |
 |---|---|
 | `app.shared` 同名模型 | ✅ 已对上；`Inspiration` / `Profile` 探测到他那边返回我的类 |
-| `ImageStore`（`add/get/content`） | ✅ `ImageService` 签名一致，可直接传给他的 `build_services(image_store=...)` |
-| `JobRunner` + `JobContext` | ✅ `submit/register/get` 一致；`ctx.set_stage/add_warning/param` 一致 |
-| `Api.dispatch` 挂 FastAPI | ⏳ 待他 PR 合并后按 `api.py` 的方法逐个挂（`app/api/legacy_bridge.py` 已留位置） |
+| `ImageStore`（`add/get/content`） | ✅ 注入 `ImageService`（SQL 元数据 + 本地磁盘） |
+| `JobRunner` + `JobContext` | ✅ `garment_analysis` / `memory_update` / `inspiration_collection` 三个 handler 已接 |
+| `GarmentRepository` / 偏好 / 画像 / 反馈 | ✅ 注入 SQL 端口（`app/integration/sql_storage.py`） |
 
-`garment_analysis` 已自动切到**他的真实识别实现**（`/healthz` 的 `handlers` 字段可见
-`"garment_analysis": "liuboyuan"`）。关掉桥接：`XCLOSET_LIUBOYUAN_BRIDGE=0`。
+他的业务代码没有改：`garments` 表是唯一衣橱，`/healthz` 的 `handlers` 会显示
+`"garment_analysis": "liuboyuan"`。关掉桥接：`XCLOSET_LIUBOYUAN_BRIDGE=0`。
 
-### 8.2 唐睿彬（PR #2：推荐编排 / 上下文压缩）
+### 8.2 唐睿彬（PR #2：推荐编排 / 上下文压缩）—— 已收敛
 
-他没有骨架可依，自己复制了一套 `Job` / `Weather` / `Profile`，还建了第二个 FastAPI 应用。
-收敛方案写在 [docs/对接-推荐模块-PR2.md](docs/对接-推荐模块-PR2.md)，要点：
+他的业务逻辑（`RecommendationService.generate()` / `context.compress()`）不需要重写，
+目录已迁到 `app/tangruibin/`，外壳交给骨架：
 
-- **共享模型已补齐**他要的 `RecommendationDraft` / `ReviewResult` / `ReviewIssue` /
-  `Trend` / `CompressedContext` / `ChatMessage`，他删掉 `schemas.py` 改 import 即可；
-- **端口适配器** [app/guozijun/ports.py](app/guozijun/ports.py) 把 03 形状的
-  `stylist.propose(user_id, input, context, review?)` 与
-  `review.check(user_id, draft, weather, profile)` 翻成多日规划内部端口；
-- 他的 `RecommendationService.generate()` / `context.py` 是真实工作量，**不需要重写**，
-  只需删掉 `main.py` 与 `InMemoryJobStore`，改成注册一个 `recommendation` handler；
-- `Weather.fetched_at` 已改成同时接受 `datetime` 与 ISO 字符串（他的模型用 datetime，
-  02 要求输出 ISO），两边都不用改。
+- 删除了第二个 FastAPI 应用（原 `app/main.py`）与 `InMemoryJobStore`；
+- `app/tangruibin/schemas.py` 改为 `app.shared` 的别名层（字段只有一份）；
+- `app/tangruibin/__init__.py:register(services)` 把推荐注册成 `recommendation` handler，
+  四个端口（天气 / 衣橱 / 画像 / 趋势）全部来自 `Services`；
+- 推荐结果由 `repositories.save_recommendation()` 落库，`GET /recommendations/{id}` 读同一组行。
+
+原对接说明保留在 [docs/对接-推荐模块-PR2.md](docs/对接-推荐模块-PR2.md)。
 
 ### 8.3 徐宇飞（复核 + 前端）
 
-`review.check` 用 §8.2 的 `ReviewPortAdapter` 直接接；前端按 `/docs` 接，
-17 个端点全部可用。
+复核端口默认实现是 `app/integration/review.py:SqlWardrobeReview`（只认可当前用户已确认入库的
+单品，并记录 `calls`）；他的 `review.check` 签名一致，一行注入即可替换：
+
+```python
+build_services(settings, review=徐宇飞的检查器)
+```
+
+前端按 `/docs` 接，17 个端点全部可用；`/garments*` 已改走 `WardrobeService`（唯一写入口）。
 
 ---
 
@@ -222,20 +235,25 @@ $env:XCLOSET_WEATHER_FIXTURES = "off"    # 模拟故障 -> WEATHER_UNAVAILABLE
 
 ```powershell
 cd backend
-python -m unittest discover -s tests -q     # 239 个（其中 112 个是刘博远的）
+python -m unittest discover -s tests -q     # 247 个
 python -m pytest -q                          # 等价
 ```
 
-我的 127 个覆盖：共享契约字段与序列化、上传四类错误、幂等/超时/原子认领/超时清理/
+我的覆盖：共享契约字段与序列化、上传四类错误、幂等/超时/原子认领/超时清理/
 投递补发、天气字段映射与缓存、多日规划的 7 种分支、17 个操作的 OpenAPI 完整性、
-三个接入点（刘博远的共享模型+ImageStore+JobContext）、以及把 03 形状的
-生成/复核函数接进规划模块的端口适配器。
+三个接入点（刘博远的共享模型+ImageStore+JobContext），以及**统一数据源验收**
+（`tests/test_unified_data_source.py`：同一 `garment_id` 在入库查询 / 推荐 / 复核三处一致，
+其他用户不可见，复核留调用记录，反馈写 `profiles` 行）。
 
 ---
 
 ## 10. 已知限制 / 下一步
 
-1. 14 个 Mock 端点要由各自负责人替换（任务类换 handler，同步类换 repository 调用）；
-2. 刘博远模块目前是内存存储，换成 PostgreSQL 后规划才能读到他入库的单品；
-3. 模型密钥、对象存储（S3/OSS）、pgvector 尚未接入；
-4. `Api.dispatch` 的整路由挂载等他 PR 合并后再做，避免两边同时改路由。
+1. 剩余 Mock 端点（试穿等）由各自负责人替换：任务类换 handler，同步类换 repository 调用；
+2. 衣橱已在 SQL（`garments` 表）；**向量检索仍是进程内实现**，pgvector 就绪后替换
+   `GarmentVectorStore` 即可，接口不动；
+3. 模型密钥、对象存储（S3/OSS）尚未接入；
+4. `Api.dispatch` 的整路由挂载没有做：现在用骨架的 17 个契约端点 + `WardrobeService`，
+   避免两边同时改路由；需要他的独立 HTTP 入口时再挂；
+5. 多日规划的复核端口默认仍是 `RuleReviewer`，接徐宇飞的 `review.check` 只差
+   `bootstrap._assemble_modules` 里三行（等推荐链路的复核联调稳定再切）。

@@ -15,8 +15,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request, status
 
-from app.core.deps import get_current_user, get_images, get_jobs
-from app.core.errors import InvalidInput, NotFound
+from app.core.deps import get_current_user, get_images, get_jobs, get_services
+from app.core.errors import ApiError, InvalidInput, NotFound
 from app.db import repositories as repo
 from app.shared.models import (
     AnalyzeGarmentRequest,
@@ -48,6 +48,26 @@ IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key")]
 
 def _envelope(request: Request, data: Any) -> dict[str, Any]:
     return {"data": data, "request_id": getattr(request.state, "request_id", "")}
+
+
+def _wardrobe(request: Request) -> Any:
+    """刘博远的 WardrobeService（装配在 ``Services.wardrobe``）；缺失时返回 None。"""
+    return getattr(get_services(request), "wardrobe", None)
+
+
+def _as_api_error(exc: Exception) -> ApiError:
+    """把模块的业务错误（带 code/status_code/message）收敛成 02 的错误结构。"""
+    if isinstance(exc, ApiError):
+        return exc
+    code = getattr(exc, "code", None)
+    message = getattr(exc, "message", None) or str(exc)
+    status_code = getattr(exc, "status_code", None)
+    return ApiError(
+        message,
+        code=code if isinstance(code, str) else None,
+        status_code=status_code if isinstance(status_code, int) else None,
+        retryable=bool(getattr(exc, "retryable", False)),
+    )
 
 
 async def _submit(
@@ -108,6 +128,15 @@ async def create_garment(
     request: Request,
     user_id: str = Depends(get_current_user),
 ) -> dict[str, Any]:
+    """确认入库：走刘博远的 ``WardrobeService.create``（唯一写入口，写 garments 表）。"""
+    wardrobe = _wardrobe(request)
+    if wardrobe is not None:
+        try:
+            garment = await wardrobe.create(user_id, payload.image_id, payload.tags)
+        except Exception as exc:
+            raise _as_api_error(exc) from exc
+        return _envelope(request, garment)
+
     images = get_images(request)
     image = await images.get(user_id, payload.image_id)
     garment = repo.create_garment(
@@ -126,6 +155,14 @@ async def list_garments(
     user_id: str = Depends(get_current_user),
     category: str | None = Query(default=None),
 ) -> dict[str, Any]:
+    wardrobe = _wardrobe(request)
+    if wardrobe is not None:
+        try:
+            items = await wardrobe.list(user_id, category)
+        except Exception as exc:
+            raise _as_api_error(exc) from exc
+        return _envelope(request, Items[Garment](items=items))
+
     items = repo.list_garments(request.app.state.db, user_id, category)
     return _envelope(request, Items[Garment](items=items))
 
@@ -141,6 +178,14 @@ async def update_garment(
     request: Request,
     user_id: str = Depends(get_current_user),
 ) -> dict[str, Any]:
+    wardrobe = _wardrobe(request)
+    if wardrobe is not None:
+        try:
+            garment = await wardrobe.patch(user_id, garment_id, payload.tags)
+        except Exception as exc:
+            raise _as_api_error(exc) from exc
+        return _envelope(request, garment)
+
     garment = repo.update_garment_tags(
         request.app.state.db, user_id, garment_id, payload.tags
     )

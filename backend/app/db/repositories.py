@@ -93,14 +93,21 @@ def get_garment(db: Database, user_id: str, garment_id: str) -> Garment | None:
 
 
 def create_garment(
-    db: Database, user_id: str, image_id: str, image_url: str, tags: Tags
+    db: Database,
+    user_id: str,
+    image_id: str,
+    image_url: str,
+    tags: Tags,
+    *,
+    garment_id: str | None = None,
 ) -> Garment:
     now = now_utc_naive()
-    garment_id = new_id("gar")
+    # 允许上层（刘博远的 WardrobeService）决定 ID：他先生成再写库，避免两套 ID 规则
+    new_garment_id = str(garment_id or new_id("gar"))
     with db.session() as session:
         session.add(
             GarmentRow(
-                garment_id=garment_id,
+                garment_id=new_garment_id,
                 user_id=str(user_id),
                 image_id=str(image_id),
                 image_url=str(image_url),
@@ -110,7 +117,7 @@ def create_garment(
             )
         )
     return Garment(
-        garment_id=garment_id, image_id=image_id, image_url=image_url, tags=tags
+        garment_id=new_garment_id, image_id=image_id, image_url=image_url, tags=tags
     )
 
 
