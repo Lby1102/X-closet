@@ -47,7 +47,7 @@ backend/
     api/           其余端点的契约占位（Mock）+ 刘博远模块桥接
     main.py        create_app()：唯一启动入口
   alembic/         数据库迁移（0001_initial_schema 建全部表）
-  tests/           247 个用例（与刘博远/唐睿彬的用例一起跑）
+  tests/           248 个用例（与刘博远/唐睿彬的用例一起跑）
   docs/            对接说明（推荐模块 PR2、统一数据源与装配入口）
   scripts/         演示数据
   Dockerfile / requirements*.txt / pytest.ini / .env.example
@@ -235,7 +235,7 @@ build_services(settings, review=徐宇飞的检查器)
 
 ```powershell
 cd backend
-python -m unittest discover -s tests -q     # 247 个
+python -m unittest discover -s tests -q     # 248 个
 python -m pytest -q                          # 等价
 ```
 

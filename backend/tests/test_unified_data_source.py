@@ -197,5 +197,68 @@ class ProfileSourceTests(unittest.TestCase):
                 self.assertIn(feedback["feedback_id"], list(row.applied_feedback_ids))
 
 
+class ReviewInjectionTests(unittest.TestCase):
+    """徐宇飞的 review.check（PR #4）只差一个注入点：签名一致，直接替换即可。"""
+
+    def test_custom_review_checker_sees_the_same_garment_ids(self):
+        import shutil
+        import tempfile
+
+        from fastapi.testclient import TestClient
+
+        from app.core.config import Settings
+        from app.guozijun.bootstrap import build_services
+        from app.main import create_app
+        from app.shared.models import ReviewResult
+
+        seen: list[dict] = []
+
+        class ExternalReview:
+            async def check(self, user_id, draft, weather, profile):
+                ids = [
+                    garment_id
+                    for outfit in draft.outfits
+                    for garment_id in outfit.garment_ids
+                ]
+                seen.append({"user_id": user_id, "garment_ids": ids})
+                return ReviewResult(passed=True, issues=[])
+
+        tmp = Path(tempfile.mkdtemp(prefix="xcloset_review_"))
+        settings = Settings(
+            job_backend="inline",
+            weather_fixtures="hot",
+            database_url=f"sqlite:///{(tmp / 'r.db').as_posix()}",
+            media_root=str(tmp / "uploads"),
+            preset_users="u_1,u_2",
+        )
+        services = build_services(settings, review=ExternalReview())
+        application = create_app(settings, services=services, start_worker=False)
+        try:
+            with TestClient(application) as client:
+                seeded = set(support.seed_wardrobe(client))
+                job = support.wait_job(
+                    client,
+                    support.submit(
+                        client,
+                        "/api/v1/recommendations",
+                        {"city": "上海", "date": "2026-11-25", "scene": "commute"},
+                        key="inject-review-1",
+                    ).json()["data"]["job_id"],
+                )
+                self.assertEqual(job["status"], "succeeded", job)
+                self.assertTrue(seen, "推荐流程没有调用注入的复核器")
+                used = {
+                    garment_id
+                    for outfit in job["result"]["outfits"]
+                    for garment_id in outfit["garment_ids"]
+                }
+                self.assertEqual(set(seen[-1]["garment_ids"]), used)
+                self.assertTrue(used <= seeded)
+                self.assertEqual(seen[-1]["user_id"], USER)
+        finally:
+            services.close()
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
