@@ -1,12 +1,14 @@
-"""02 契约的 14 个「非我负责」端点 —— 契约占位实现（Mock）。
+"""02 契约里「非我负责、且真实模块还没接上」的端点 —— 契约占位实现（Mock）。
 
-存在目的：骨架 PR 合并后，徐宇飞可以立刻接页面，唐睿彬/何梓森/刘博远可以按 Mock 开发，
-不必等真实实现齐了才有接口可调。每个端点都标注了真实负责人，替换方式是**换掉路由背后
-的服务调用**，请求/响应模型一律来自 ``app.shared``，不动契约。
+真实模块已经接上的端点不在这里：
 
-真实负责人替换时的两种做法：
-    1. 任务类端点：保留路由，把 handler 注册换成真实实现（推荐，前端零改动）；
-    2. 同步类端点：把 ``repo.*`` 换成各自 module 的服务调用。
+    /preferences、/feedback、/assistant/route   -> app/hezisen/router.py（何梓森）
+    /garments*、/inspirations*                  -> app/api/legacy_bridge.py（刘博远）
+    /recommendations*                           -> app/tangruibin（唐睿彬）
+    /tryons                                     -> 占位（徐宇飞 PR 未合并）
+
+这里剩下的都是**还没有真实实现**的端点，负责人在自己的模块里落地后，
+按「注册 handler / 挂 router」的方式替换，前端零改动。
 """
 
 from __future__ import annotations
@@ -20,21 +22,14 @@ from app.core.errors import ApiError, InvalidInput, NotFound
 from app.db import repositories as repo
 from app.shared.models import (
     AnalyzeGarmentRequest,
-    AssistantAction,
-    AssistantRouteRequest,
-    AssistantRouteResponse,
     CollectInspirationsRequest,
     CreateGarmentRequest,
     CreateInspirationRequest,
     Envelope,
-    FeedbackCreateRequest,
-    FeedbackCreated,
     Garment,
     Inspiration,
     Items,
     Job,
-    Preferences,
-    PreferencesUpdateRequest,
     Recommendation,
     RecommendationCreateRequest,
     TryOnCreateRequest,
@@ -195,36 +190,6 @@ async def update_garment(
 
 
 # --------------------------------------------------------------------------- #
-# 何梓森：基础偏好
-# --------------------------------------------------------------------------- #
-@router.get(
-    "/preferences",
-    response_model=Envelope[Preferences],
-    summary="读偏好（何梓森；此处为契约占位）",
-)
-async def get_preferences(
-    request: Request, user_id: str = Depends(get_current_user)
-) -> dict[str, Any]:
-    return _envelope(request, repo.get_preferences(request.app.state.db, user_id))
-
-
-@router.put(
-    "/preferences",
-    response_model=Envelope[Preferences],
-    summary="写偏好（何梓森；此处为契约占位）",
-)
-async def put_preferences(
-    payload: PreferencesUpdateRequest,
-    request: Request,
-    user_id: str = Depends(get_current_user),
-) -> dict[str, Any]:
-    saved = repo.put_preferences(
-        request.app.state.db, user_id, payload.liked_styles, payload.avoid_tags
-    )
-    return _envelope(request, saved)
-
-
-# --------------------------------------------------------------------------- #
 # 刘博远：喜好图与趋势采集
 # --------------------------------------------------------------------------- #
 @router.post(
@@ -365,113 +330,3 @@ async def create_tryon(
     return _envelope(request, job)
 
 
-# --------------------------------------------------------------------------- #
-# 何梓森：反馈
-# --------------------------------------------------------------------------- #
-@router.post(
-    "/feedback",
-    status_code=status.HTTP_201_CREATED,
-    response_model=Envelope[FeedbackCreated],
-    summary="收藏/点踩（何梓森；此处为契约占位）",
-)
-async def create_feedback(
-    payload: FeedbackCreateRequest,
-    request: Request,
-    user_id: str = Depends(get_current_user),
-    idempotency_key: IdempotencyKey = None,
-) -> dict[str, Any]:
-    outfit = repo.get_outfit(request.app.state.db, user_id, payload.outfit_id)
-    if outfit is None:
-        raise NotFound(f"搭配不存在：{payload.outfit_id}")
-
-    saved = repo.create_feedback(
-        request.app.state.db,
-        user_id,
-        outfit_id=payload.outfit_id,
-        action=payload.action.value,
-        reason=payload.reason,
-        idempotency_key=idempotency_key,
-    )
-    # 03：反馈入库后创建记忆任务；同一反馈重复提交只产生一个记忆任务
-    key = (idempotency_key or f"fb-{saved.feedback_id}").strip()
-    job = await get_jobs(request).submit(
-        user_id=user_id,
-        path="/api/v1/feedback#memory",
-        job_type="memory_update",
-        params={"feedback_id": saved.feedback_id, "outfit_id": payload.outfit_id},
-        idempotency_key=f"{key}::memory",
-    )
-    return _envelope(request, FeedbackCreated(feedback_id=saved.feedback_id, memory_job_id=job.job_id))
-
-
-# --------------------------------------------------------------------------- #
-# 何梓森：意图路由
-# --------------------------------------------------------------------------- #
-_KEYWORDS: tuple[tuple[str, AssistantAction], ...] = (
-    ("试穿", AssistantAction.tryon),
-    ("规划", AssistantAction.plan),
-    ("行程", AssistantAction.plan),
-    ("出差", AssistantAction.plan),
-    ("旅行", AssistantAction.plan),
-    ("推荐", AssistantAction.recommend),
-    ("穿什么", AssistantAction.recommend),
-    ("搭配", AssistantAction.recommend),
-    ("衣橱", AssistantAction.wardrobe),
-    ("入库", AssistantAction.wardrobe),
-    ("录入", AssistantAction.wardrobe),
-)
-
-
-@router.post(
-    "/assistant/route",
-    response_model=Envelope[AssistantRouteResponse],
-    summary="意图路由（何梓森；此处为规则占位）",
-)
-async def assistant_route(
-    payload: AssistantRouteRequest,
-    request: Request,
-    user_id: str = Depends(get_current_user),
-) -> dict[str, Any]:
-    action = AssistantAction.clarify
-    for keyword, candidate in _KEYWORDS:
-        if keyword in payload.text:
-            action = candidate
-            break
-
-    context = payload.context
-    missing: list[str] = []
-    if action in (AssistantAction.recommend, AssistantAction.plan):
-        if context is None or not context.city:
-            missing.append("city")
-        if context is None or context.date is None:
-            missing.append("date")
-        if action is AssistantAction.recommend and (context is None or context.scene is None):
-            missing.append("scene")
-    if action is AssistantAction.tryon:
-        missing.append("outfit_id")
-
-    if action is AssistantAction.clarify or missing:
-        question = _question_for(action, missing)
-        result = AssistantRouteResponse(
-            action=AssistantAction.clarify,
-            arguments={},
-            missing_fields=missing,
-            question=question,
-        )
-    else:
-        arguments: dict[str, Any] = {"text": payload.text}
-        if context is not None:
-            arguments.update(
-                {key: value for key, value in context.model_dump(exclude_none=True).items()}
-            )
-        result = AssistantRouteResponse(
-            action=action, arguments=arguments, missing_fields=[], question=None
-        )
-    return _envelope(request, result)
-
-
-def _question_for(action: AssistantAction, missing: list[str]) -> str:
-    labels = {"city": "城市", "date": "日期", "scene": "场景", "outfit_id": "想试穿哪套搭配"}
-    if missing:
-        return "请问" + "、".join(labels.get(item, item) for item in missing) + "是？"
-    return "你想让我做什么：看衣橱、推荐搭配、试穿，还是做多日规划？"

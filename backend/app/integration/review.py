@@ -69,7 +69,8 @@ class SqlWardrobeReview:
                     )
 
         result = ReviewResult(passed=not issues, issues=issues)
-        self._record(user_id, checked, result, weather)
+        # 同一件单品可能出现在两套搭配里，留痕只记一次（保持出现顺序）
+        self._record(user_id, list(dict.fromkeys(checked)), result, weather)
         return result
 
     # ------------------------------------------------------------------ #

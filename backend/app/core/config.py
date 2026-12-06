@@ -83,6 +83,20 @@ class Settings(BaseSettings):
     # ---- 多日规划 -------------------------------------------------------- #
     plan_max_adjust_rounds: int = 1  # 03：超限最多调整一次
 
+    # ---- 文本模型（何梓森：意图路由；OpenAI 兼容） ---------------------- #
+    text_api_key: str = ""  # 留空 = 不调模型，意图路由自动回退关键词规则
+    text_base_url: str = "https://api.openai.com/v1"
+    text_model: str = "gpt-4o-mini"
+    text_timeout: float = 15.0
+    # true = 强制关键词规则（演示 / 离线 / 单测）；false = 有密钥走模型，无密钥回退
+    route_keyword_only: bool = False
+
+    # ---- 复核实现选择 ---------------------------------------------------- #
+    # auto   = backend/xuyufei-review 存在就用徐宇飞的真实复核，否则用内置 SQL 版
+    # sql    = 强制用内置 SqlWardrobeReview
+    # external = 强制用徐宇飞的 review.check（缺失时报错）
+    review_backend: str = "auto"
+
     extra: dict = Field(default_factory=dict)
 
     # ---- 派生值 ---------------------------------------------------------- #
@@ -102,6 +116,15 @@ class Settings(BaseSettings):
         text = (value or "").strip().lower()
         if text not in allowed:
             raise ValueError("XCLOSET_WEATHER_FIXTURES 必须是 ''/hot/rain/off 之一")
+        return text
+
+    @field_validator("review_backend")
+    @classmethod
+    def _check_review_backend(cls, value: str) -> str:
+        allowed = {"auto", "sql", "external"}
+        text = (value or "auto").strip().lower()
+        if text not in allowed:
+            raise ValueError("XCLOSET_REVIEW_BACKEND 必须是 auto/sql/external 之一")
         return text
 
     @property

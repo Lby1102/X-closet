@@ -44,13 +44,56 @@ class AssemblyTests(unittest.TestCase):
 
             self.assertEqual(type(services.wardrobe).__name__, "WardrobeService")
             self.assertEqual(type(services.recommendation).__name__, "RecommendationService")
-            self.assertEqual(type(services.review).__name__, "SqlWardrobeReview")
+            # 复核：内置 SQL 版，或徐宇飞的真实现（PR #4 合入后 auto 会切过去）
+            self.assertIn(
+                type(services.review).__name__,
+                {"SqlWardrobeReview", "ExternalReview"},
+            )
+            self.assertTrue(hasattr(services.review, "calls"))
 
     def test_healthz_reports_real_handlers(self):
         with support.app_client() as (client, _app):
             body = client.get("/healthz").json()
             self.assertEqual(body["handlers"]["garment_analysis"], "liuboyuan")
             self.assertEqual(body["handlers"]["recommendation"], "tangruibin")
+            self.assertEqual(body["assembly"]["wardrobe"], "WardrobeService")
+            self.assertIn(
+                body["assembly"]["review"], {"SqlWardrobeReview", "ExternalReview"}
+            )
+
+
+class ReviewBackendSelectionTests(unittest.TestCase):
+    """``XCLOSET_REVIEW_BACKEND`` 三种取值的装配结果。"""
+
+    def test_sql_forces_builtin_reviewer(self):
+        with support.app_client(review_backend="sql") as (_client, app):
+            self.assertEqual(
+                type(app.state.services.review).__name__, "SqlWardrobeReview"
+            )
+
+    def test_external_without_pr4_raises(self):
+        from app.core.config import Settings
+        from app.guozijun.bootstrap import build_services
+        from app.integration.xuyufei_review import is_available
+
+        if is_available():
+            self.skipTest("PR #4 已合入，external 可用")
+
+        import tempfile
+
+        tmp = Path(tempfile.mkdtemp(prefix="xcloset_ext_"))
+        settings = Settings(
+            database_url=f"sqlite:///{(tmp / 'e.db').as_posix()}",
+            media_root=str(tmp / "uploads"),
+            review_backend="external",
+        )
+        with self.assertRaises(RuntimeError):
+            build_services(settings)
+
+    def test_auto_falls_back_to_sql_without_pr4(self):
+        with support.app_client(review_backend="auto") as (_client, app):
+            reviewer = app.state.services.review
+            self.assertTrue(hasattr(reviewer, "check"))
 
 
 class SingleGarmentSourceTests(unittest.TestCase):

@@ -32,11 +32,16 @@ from app.core.envelope import error_payload, new_request_id
 from app.core.errors import CODES, ApiError
 from app.guozijun import router as core_router
 from app.guozijun.bootstrap import Services, build_services
+from app.hezisen import router as hezisen_router
 from app.shared.models import API_PREFIX, JobError
 
 __all__ = ["create_app"]
 
 logger = logging.getLogger(__name__)
+
+
+def _type_name(value: Any) -> str | None:
+    return type(value).__name__ if value is not None else None
 
 
 def create_app(
@@ -82,8 +87,9 @@ def create_app(
     _install_error_handlers(app)
 
     # ---- 路由 ---------------------------------------------------------- #
-    app.include_router(core_router.router, prefix=API_PREFIX)          # 我的 3 个
-    app.include_router(contract_routes.router, prefix=API_PREFIX)     # 其余 14 个（Mock）
+    app.include_router(core_router.router, prefix=API_PREFIX)          # 郭子骏：上传/Job/规划
+    app.include_router(hezisen_router.router, prefix=API_PREFIX)       # 何梓森：偏好/反馈/路由
+    app.include_router(contract_routes.router, prefix=API_PREFIX)     # 剩余占位（真实模块未接）
 
     # ---- 静态图片 ------------------------------------------------------ #
     media_root = Path(conf.resolved_media_root)
@@ -94,13 +100,22 @@ def create_app(
         name="media",
     )
 
-    @app.get("/healthz", tags=["运维"], summary="健康检查")
+    @app.get("/healthz", tags=["运维"], summary="健康检查（装配结果一目了然）")
     async def healthz() -> dict[str, Any]:
+        """联调时先看这里：谁在处理任务、衣橱/复核/推荐各接的是哪套实现。"""
         return {
             "status": "ok",
             "version": conf.version,
             "job_backend": conf.job_backend,
             "handlers": bundle.handlers,
+            "assembly": {
+                "wardrobe": _type_name(bundle.wardrobe),
+                "review": _type_name(bundle.review),
+                "recommendation": _type_name(bundle.recommendation),
+                "memory": _type_name(bundle.memory),
+                "trends": _type_name(bundle.trends),
+                "closet": _type_name(bundle.closet),
+            },
             "weather_fixtures": conf.weather_fixtures or "live",
         }
 

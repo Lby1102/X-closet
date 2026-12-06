@@ -10,6 +10,9 @@
         SqlProfileStore        -> 刘博远 ``memory.ProfileStore``（profiles 表，版本 CAS）
     app/integration/review.py
         SqlWardrobeReview      -> 03 的 ``review.check(user_id, draft, weather, profile)``
+    app/integration/xuyufei_review.py
+        ExternalReview         -> 同上接口，内部调徐宇飞 PR #4 的真实 ``review.check``
+                                  （``XCLOSET_REVIEW_BACKEND=auto|sql|external`` 切换）
 
 所有读写最终落到 ``app.db.repositories``（衣橱）与同一张表，**不存在第二份内存衣橱**。
 装配入口见 ``app/guozijun/bootstrap.py:build_services``。
@@ -17,4 +20,4 @@
 
 from __future__ import annotations
 
-__all__ = ["review", "sql_storage"]
+__all__ = ["review", "sql_storage", "xuyufei_review"]

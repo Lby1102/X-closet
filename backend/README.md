@@ -44,10 +44,11 @@ backend/
     integration/   SQL 端口 + 复核端口（把各模块的端口接到同一批表上）
     liuboyuan/     刘博远：识别 / 衣橱 / 趋势 / 记忆（已注入 SQL 存储）
     tangruibin/    唐睿彬：推荐编排 + 上下文压缩（register 后成为 recommendation handler）
-    api/           其余端点的契约占位（Mock）+ 刘博远模块桥接
+    hezisen/       何梓森：偏好 / 反馈 / 意图路由（router 挂在 /api/v1）
+    api/           剩余端点的契约占位（Mock）+ 刘博远模块桥接
     main.py        create_app()：唯一启动入口
   alembic/         数据库迁移（0001_initial_schema 建全部表）
-  tests/           248 个用例（与刘博远/唐睿彬的用例一起跑）
+  tests/           262 个用例（含刘博远/唐睿彬/何梓森的用例）
   docs/            对接说明（推荐模块 PR2、统一数据源与装配入口）
   scripts/         演示数据
   Dockerfile / requirements*.txt / pytest.ini / .env.example
@@ -220,14 +221,42 @@ $env:XCLOSET_WEATHER_FIXTURES = "off"    # 模拟故障 -> WEATHER_UNAVAILABLE
 
 ### 8.3 徐宇飞（复核 + 前端）
 
-复核端口默认实现是 `app/integration/review.py:SqlWardrobeReview`（只认可当前用户已确认入库的
-单品，并记录 `calls`）；他的 `review.check` 签名一致，一行注入即可替换：
+复核端口有两套实现，接口一致（`check(user_id, draft, weather, profile)` + `calls`）：
 
-```python
-build_services(settings, review=徐宇飞的检查器)
+| 实现 | 来源 | 何时生效 |
+|---|---|---|
+| `app/integration/review.py:SqlWardrobeReview` | 骨架内置 | 默认（PR #4 未合入时） |
+| `app/integration/xuyufei_review.py:ExternalReview` | 徐宇飞 PR #4 的 `backend/xuyufei-review/` | `XCLOSET_REVIEW_BACKEND=auto` 时自动检测到就切 |
+
+```powershell
+XCLOSET_REVIEW_BACKEND=auto       # 默认
+XCLOSET_REVIEW_BACKEND=external   # 强制用徐宇飞实现（缺失直接报错，联调用）
+XCLOSET_REVIEW_BACKEND=sql        # 强制用内置实现
 ```
 
+适配器负责三件事：按包加载那个带连字符的目录、注入「只返回当前用户已确认单品」的
+loader（同一张 `garments` 表）、把结果转回共享模型并留 `calls`。`/healthz` 的
+`assembly.review` 显示当前生效的是哪一个。
+
 前端按 `/docs` 接，17 个端点全部可用；`/garments*` 已改走 `WardrobeService`（唯一写入口）。
+
+### 8.4 何梓森（偏好 / 反馈 / 意图路由）—— 已接入
+
+他的模块按骨架写的（直接 import `app.shared` / `repositories` / `Jobs`），原样搬进
+`app/hezisen/`，`app/main.py` 挂载其 router；`contract_routes.py` 里重复的四个占位端点已删除。
+
+| 端点 | 实现 | 数据落点 |
+|---|---|---|
+| `GET/PUT /preferences` | `app/hezisen/preferences.py` | `profiles.explicit` |
+| `POST /feedback` | `app/hezisen/feedback.py` | `feedbacks` + 触发 `memory_update` Job（刘博远） |
+| `POST /assistant/route` | `app/hezisen/routing.py` | 模型分类，无密钥时关键词回退 |
+
+```powershell
+XCLOSET_TEXT_API_KEY=sk-...                  # 留空 = 只走关键词
+XCLOSET_TEXT_BASE_URL=https://api.deepseek.com/v1
+XCLOSET_TEXT_MODEL=deepseek-chat
+XCLOSET_ROUTE_KEYWORD_ONLY=true              # 强制关键词（演示/单测）
+```
 
 ---
 
@@ -235,15 +264,16 @@ build_services(settings, review=徐宇飞的检查器)
 
 ```powershell
 cd backend
-python -m unittest discover -s tests -q     # 248 个
+python -m unittest discover -s tests -q     # 262 个
 python -m pytest -q                          # 等价
+python scripts/acceptance_unified.py         # 统一数据源一键验收（14 项，带 request_id）
 ```
 
 我的覆盖：共享契约字段与序列化、上传四类错误、幂等/超时/原子认领/超时清理/
 投递补发、天气字段映射与缓存、多日规划的 7 种分支、17 个操作的 OpenAPI 完整性、
-三个接入点（刘博远的共享模型+ImageStore+JobContext），以及**统一数据源验收**
-（`tests/test_unified_data_source.py`：同一 `garment_id` 在入库查询 / 推荐 / 复核三处一致，
-其他用户不可见，复核留调用记录，反馈写 `profiles` 行）。
+三个接入点（刘博远的共享模型+ImageStore+JobContext）、复核适配器（PR #4），
+以及**统一数据源验收**（`tests/test_unified_data_source.py`：同一 `garment_id` 在
+入库查询 / 推荐 / 复核三处一致，其他用户不可见，复核留调用记录，反馈写 `profiles` 行）。
 
 ---
 

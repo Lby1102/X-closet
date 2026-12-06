@@ -1,0 +1,61 @@
+"""反馈业务（02 · ``POST /feedback``）。
+
+03 约定：
+    * 先等搭配已保存：``outfit_id`` 不存在 → 404；
+    * 同一事务保存 Feedback 与记忆 Job，以唯一键去重；
+    * 反馈入库后立即返回 ``{feedback_id, memory_job_id}``；
+    * 同一反馈重复提交只产生一个记忆任务（幂等键 ``<key>::memory``）。
+
+``memory_update`` 的真实权重计算由刘博远实现（骨架阶段为占位 handler，会随他的
+PR 合入自动切换，见 ``app.guozijun.bootstrap``）。何梓森只负责：把反馈落库、
+把记忆任务投递出去，并把 ``memory_job_id`` 交给前端轮询。
+"""
+
+from __future__ import annotations
+
+from app.core.db import Database
+from app.core.errors import NotFound
+from app.db import repositories as repo
+from app.guozijun.jobs import JobService
+from app.shared.models import FeedbackAction, FeedbackCreated
+
+__all__ = ["create_feedback"]
+
+
+async def create_feedback(
+    db: Database,
+    jobs: JobService,
+    user_id: str,
+    *,
+    outfit_id: str,
+    action: FeedbackAction,
+    reason: str | None,
+    idempotency_key: str | None,
+) -> FeedbackCreated:
+    # 03：先等搭配已保存
+    outfit = repo.get_outfit(db, user_id, outfit_id)
+    if outfit is None:
+        raise NotFound(f"搭配不存在：{outfit_id}")
+
+    # 幂等去重：同一用户同一 Idempotency-Key 只入库一次（repo 内唯一键兜底）
+    saved = repo.create_feedback(
+        db,
+        user_id,
+        outfit_id=outfit_id,
+        action=action.value,
+        reason=reason,
+        idempotency_key=idempotency_key,
+    )
+
+    # 03：反馈入库后创建记忆任务；同一反馈重复提交只产生一个记忆任务
+    key = (idempotency_key or f"fb-{saved.feedback_id}").strip()
+    job = await jobs.submit(
+        user_id=user_id,
+        path="/api/v1/feedback#memory",
+        job_type="memory_update",
+        params={"feedback_id": saved.feedback_id, "outfit_id": outfit_id},
+        idempotency_key=f"{key}::memory",
+    )
+    return FeedbackCreated(
+        feedback_id=saved.feedback_id, memory_job_id=job.job_id
+    )

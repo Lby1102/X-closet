@@ -150,9 +150,7 @@ def _assemble_modules(
             services.jobs.register(job_type, handler)
             services.handlers[job_type] = "liuboyuan"
 
-        from app.integration.review import SqlWardrobeReview
-
-        services.review = review or SqlWardrobeReview(module.wardrobe)
+        services.review = _resolve_review(services, module.wardrobe, review)
     elif review is not None:
         services.review = review
 
@@ -167,6 +165,43 @@ def _assemble_modules(
             services.handlers["recommendation"] = "tangruibin"
     except Exception as exc:  # pragma: no cover - 推荐模块缺失/接口漂移
         logger.warning("推荐模块装配失败，继续使用占位实现：%s", exc)
+
+
+# --------------------------------------------------------------------------- #
+# 复核端口选择
+# --------------------------------------------------------------------------- #
+def _resolve_review(services: Services, wardrobe: Any, override: Any = None) -> Any:
+    """按 ``XCLOSET_REVIEW_BACKEND`` 选复核实现。
+
+    * ``auto``（默认）：有 ``backend/xuyufei-review`` 就用徐宇飞的真实复核，否则用内置 SQL 版；
+    * ``external``：强制用徐宇飞的 ``review.check``，缺失时直接报错（联调时用）；
+    * ``sql``：强制用内置 :class:`~app.integration.review.SqlWardrobeReview`。
+    """
+    if override is not None:
+        return override
+
+    mode = (services.settings.review_backend or "auto").strip().lower()
+    if mode in {"auto", "external"}:
+        try:
+            from app.integration.xuyufei_review import ExternalReview, is_available
+
+            if is_available():
+                reviewer = ExternalReview(wardrobe)
+                logger.info("复核端口：徐宇飞的 review.check（PR #4）")
+                return reviewer
+            if mode == "external":
+                raise RuntimeError(
+                    "XCLOSET_REVIEW_BACKEND=external，但未找到 backend/xuyufei-review"
+                )
+        except Exception as exc:
+            if mode == "external":
+                raise
+            logger.info("徐宇飞复核器不可用，改用内置 SQL 版：%s", exc)
+
+    from app.integration.review import SqlWardrobeReview
+
+    logger.info("复核端口：内置 SqlWardrobeReview")
+    return SqlWardrobeReview(wardrobe)
 
 
 # --------------------------------------------------------------------------- #
