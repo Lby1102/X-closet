@@ -13,7 +13,8 @@
     2. :meth:`WardrobeService.patch` —— 品类变化时重建向量（向量按品类召回，
        category 变了必须 upsert 新品类）；只改颜色等字段不重建；
     3. :meth:`WardrobeService.ensure_indexed` —— 检索前的懒补建：入库时向量
-       写入失败不影响衣橱，检索时补建并返回仍失败的 garment_id（转 warnings）。
+       写入失败不影响衣橱，检索时补建并返回仍失败的 garment_id（转 warnings）；
+       同时与 SQL 最新品类对账，重建「向量还在但品类已被其他实例改掉」的旧索引。
 
 真实接入点（郭子骏的 PostgreSQL + pgvector）：实现 :class:`GarmentRepository`
 与 :class:`GarmentVectorStore` 两个端口即可，方法签名不用改；向量列建议
@@ -49,6 +50,7 @@ __all__ = [
     "InMemoryGarmentVectorStore",
     "WardrobeError",
     "WardrobeService",
+    "category_value",
     "cosine_similarity",
 ]
 
@@ -161,6 +163,18 @@ class _VectorRecord:
     model: str
 
 
+def category_value(category: Any) -> str:
+    """把 ``Tags.category`` 统一成 02 的实际取值字符串（``"top"``）。
+
+    共享契约 ``app/shared`` 的 ``Category`` 是 ``str, Enum``：``str(Category.top)``
+    会得到 ``"Category.top"``（不是 ``"top"``）。向量索引与按品类召回只认 02 的
+    取值，因此**所有进出向量存储的 category 都先过这里**，避免 SQL 适配器返回
+    的共享模型（枚举）把索引键写成 ``"Category.xxx"``。
+    """
+    value = getattr(category, "value", category)
+    return str(value).strip()
+
+
 class GarmentVectorStore(Protocol):
     """按 (user_id, category) 召回；向量按 garment_id 关联。真实实现：pgvector。"""
 
@@ -185,6 +199,10 @@ class GarmentVectorStore(Protocol):
 
     async def indexed_garments(self, user_id: str) -> set[str]: ...
 
+    async def indexed_categories(self, user_id: str) -> dict[str, str]:
+        """garment_id -> 索引里的 category（用于和 SQL 最新品类对账）。"""
+        ...
+
 
 class InMemoryGarmentVectorStore:
     """进程内实现：user_id + category 过滤，余弦相似度排序，维度不一致记 0 分。"""
@@ -203,7 +221,8 @@ class InMemoryGarmentVectorStore:
         model: str,
     ) -> None:
         record = _VectorRecord(
-            category=str(category),
+            # 共享 Category 枚举在这里归一成 "top"，pgvector 实现也应调用 category_value
+            category=category_value(category),
             vector=tuple(float(value) for value in vector),
             model=str(model),
         )
@@ -221,11 +240,12 @@ class InMemoryGarmentVectorStore:
     ) -> list[tuple[str, float]]:
         if limit <= 0:
             return []
+        wanted = category_value(category)
         async with self._lock:
             rows = dict(self._data.get(user_id, {}))
         scored: list[tuple[str, float]] = []
         for garment_id, record in rows.items():
-            if record.category != category:
+            if record.category != wanted:
                 continue
             scored.append((garment_id, cosine_similarity(vector, record.vector)))
         scored.sort(key=lambda item: (-item[1], item[0]))
@@ -234,6 +254,13 @@ class InMemoryGarmentVectorStore:
     async def indexed_garments(self, user_id: str) -> set[str]:
         async with self._lock:
             return set(self._data.get(user_id, {}))
+
+    async def indexed_categories(self, user_id: str) -> dict[str, str]:
+        async with self._lock:
+            return {
+                garment_id: record.category
+                for garment_id, record in self._data.get(user_id, {}).items()
+            }
 
     async def clear(self, user_id: str) -> None:
         """清空某用户的向量（重建索引 / 模拟 pgvector 数据丢失时用）。"""
@@ -407,8 +434,9 @@ class WardrobeService:
         if stored is None:  # pragma: no cover - 并发删除时的兜底
             raise GarmentNotFound(f"衣物不存在：{key}")
 
-        # 接入点 2：品类变化 -> 向量按新品类重建（只改颜色等字段不重建）
-        if tags.category != garment.tags.category:
+        # 接入点 2：品类变化 -> 向量按新品类重建（只改颜色等字段不重建）。
+        # 用 category_value 归一：SQL 适配器读回的是共享 Category 枚举。
+        if category_value(tags.category) != category_value(garment.tags.category):
             await self.index_garment(user, stored)
         return as_shared("Garment", stored)
 
@@ -424,7 +452,8 @@ class WardrobeService:
             await self._vectors.upsert_garment(
                 user_id,
                 garment_id=garment.garment_id,
-                category=garment.tags.category,
+                # 统一成 02 的实际取值：共享 Category 枚举不能写成 "Category.top"
+                category=category_value(garment.tags.category),
                 vector=vector,
                 model=self._embedder.model,
             )
@@ -436,12 +465,29 @@ class WardrobeService:
             return False
 
     async def ensure_indexed(self, user_id: str) -> list[str]:
-        """接入点 3：检索前为缺失向量的衣物补建，返回仍失败的 garment_id。"""
+        """接入点 3：检索前补建缺失的向量，**并与 SQL 最新品类对账**。
+
+        除了「没有向量」的衣物，还要处理「向量还在、但品类已被别的实例改掉」的
+        旧索引：否则旧品类下的残留向量会继续参与召回、挤占按品类的召回名额。
+        对账依赖向量存储的 ``indexed_categories``（pgvector 实现同样应提供）；
+        没有该能力时退回原来的「只补缺失」逻辑，保持向后兼容。
+        """
         user = _require_text(user_id, "user_id")
-        indexed = await self._vectors.indexed_garments(user)
+        reader = getattr(self._vectors, "indexed_categories", None)
+        indexed_categories: dict[str, str] | None = None
+        if callable(reader):
+            indexed_categories = await reader(user)
+        indexed_ids: set[str] | None = None
+        if indexed_categories is None:  # pragma: no cover - 老实现兼容分支
+            indexed_ids = await self._vectors.indexed_garments(user)
+
         failed: list[str] = []
         for garment in await self._repository.list(user):
-            if garment.garment_id in indexed:
+            expected = category_value(garment.tags.category)
+            if indexed_categories is not None:
+                if indexed_categories.get(garment.garment_id) == expected:
+                    continue
+            elif garment.garment_id in (indexed_ids or set()):
                 continue
             if not await self.index_garment(user, garment):
                 failed.append(garment.garment_id)
