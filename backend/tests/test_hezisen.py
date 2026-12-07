@@ -165,6 +165,26 @@ def test_feedback_without_idempotency_key_still_works():
         assert resp.json()["data"]["feedback_id"]
 
 
+def test_feedback_records_style_tags_from_outfit_garments():
+    """03：反馈必须带搭配的 style_tags，memory.update 才能按标签计权。"""
+    from app.db.models import FeedbackRow
+
+    with app_client() as (client, application):
+        outfit_id = _saved_outfit_id(client)
+        resp = client.post(
+            f"{API}/feedback", headers=_idem("fb-style-tags"),
+            json={"outfit_id": outfit_id, "action": "like"},
+        )
+        assert resp.status_code == 201, resp.text
+        feedback_id = resp.json()["data"]["feedback_id"]
+
+        with application.state.services.db.session() as session:
+            row = session.get(FeedbackRow, feedback_id)
+            assert row is not None
+            assert row.style_tags, "反馈未记录 style_tags，memory.update 计权会全为 0"
+            assert set(row.style_tags) <= {"style0", "style1"}
+
+
 # --------------------------------------------------------------------------- #
 # 意图路由：关键词路径（无模型密钥时自动回退）
 # --------------------------------------------------------------------------- #

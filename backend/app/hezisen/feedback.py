@@ -17,9 +17,29 @@ from app.core.db import Database
 from app.core.errors import NotFound
 from app.db import repositories as repo
 from app.guozijun.jobs import JobService
-from app.shared.models import FeedbackAction, FeedbackCreated
+from app.shared.models import FeedbackAction, FeedbackCreated, Outfit
 
 __all__ = ["create_feedback"]
+
+
+def _style_tags_from_outfit(
+    db: Database, user_id: str, outfit: Outfit
+) -> list[str]:
+    """取搭配的 ``style_tags``，供 ``memory.update`` 按标签计权。
+
+    搭配只存 ``garment_ids``，标签挂在单品上，因此逐个取单品后合并去重；
+    单品已被删除时跳过（不阻断反馈入库）。
+    """
+    merged: list[str] = []
+    for garment_id in outfit.garment_ids:
+        garment = repo.get_garment(db, user_id, garment_id)
+        if garment is None:
+            continue
+        for tag in garment.tags.style_tags:
+            value = str(tag).strip()
+            if value and value not in merged:
+                merged.append(value)
+    return merged
 
 
 async def create_feedback(
@@ -44,6 +64,7 @@ async def create_feedback(
         outfit_id=outfit_id,
         action=action.value,
         reason=reason,
+        style_tags=_style_tags_from_outfit(db, user_id, outfit),
         idempotency_key=idempotency_key,
     )
 
