@@ -391,3 +391,101 @@ def test_vector_index_keys_use_sql_category_value():
         import shutil
 
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_existing_stale_index_reconciles_after_other_instance_patches_category():
+    """B 已有旧品类索引，A 再改品类，B 检索时必须先与 SQL 最新品类对账。
+
+    与 ``test_patched_category_is_searchable_by_another_instance``（B 索引为空）
+    互补：这里 B 的向量索引是**改品类之前**建立的，覆盖「已有索引也要和 SQL 一致、
+    旧品类残留不能占召回名额」的场景。
+    """
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
+
+    from app.core.config import Settings
+
+    tmp = Path(tempfile.mkdtemp(prefix="xcloset_stale_"))
+    settings = Settings(
+        job_backend="inline",
+        weather_fixtures="hot",
+        database_url=f"sqlite:///{(tmp / 'stale.db').as_posix()}",
+        media_root=str(tmp / "uploads"),
+        preset_users="u_1,u_2",
+    )
+    app_a = create_app(settings, start_worker=False)
+    app_b = create_app(settings, start_worker=False)
+    try:
+        with TestClient(app_a) as client_a, TestClient(app_b) as _client_b:
+            ids = _seed_categories(client_a)
+            moved = ids["top"][0]
+            reference_image = support.upload_id(client_a)
+            services_b = app_b.state.services
+
+            # 1) B 先按“旧品类”建立索引（另一个实例此前已检索过）
+            _run(services_b.wardrobe.ensure_indexed(support.USER))
+            before = _run(
+                services_b.wardrobe.vectors.indexed_categories(support.USER)
+            )
+            assert before.get(moved) == "top", before
+
+            # 2) A 修改品类（SQL 里的最新值）
+            resp = client_a.patch(
+                f"/api/v1/garments/{moved}",
+                headers=support.headers(),
+                json={
+                    "tags": {
+                        "category": "bottom",
+                        "color": "white",
+                        "warmth": "light",
+                        "style_tags": [],
+                    }
+                },
+            )
+            assert resp.status_code == 200, resp.text
+            remaining_tops = set(ids["top"][1:])
+
+            # 3) B 随后检索：先对账、再按 SQL 最新品类召回
+            candidates, warnings = _run(
+                services_b.closet.search_with_warnings(
+                    support.USER, reference_image, 10
+                )
+            )
+            got = [item.garment_id for item in candidates]
+            assert warnings == [], warnings
+            assert moved in got, (got, warnings)
+            assert got.count(moved) == 1, got
+
+            # 4) B 的索引已与 SQL 最新品类一致：旧品类下不再有残留
+            categories = _run(
+                services_b.wardrobe.vectors.indexed_categories(support.USER)
+            )
+            assert categories[moved] == "bottom", categories
+            vector = [1.0] * 512
+            top_hits = {
+                garment_id
+                for garment_id, _score in _run(
+                    services_b.wardrobe.vectors.search_garments(
+                        support.USER, category="top", vector=vector, limit=10
+                    )
+                )
+            }
+            bottom_hits = {
+                garment_id
+                for garment_id, _score in _run(
+                    services_b.wardrobe.vectors.search_garments(
+                        support.USER, category="bottom", vector=vector, limit=10
+                    )
+                )
+            }
+            assert moved not in top_hits, (top_hits, categories)
+            assert moved in bottom_hits, (bottom_hits, categories)
+            # 旧品类候选不挤占 top 的召回名额：top 索引只剩真实的 top
+            assert top_hits == remaining_tops, (top_hits, remaining_tops)
+    finally:
+        app_a.state.services.close()
+        app_b.state.services.close()
+        shutil.rmtree(tmp, ignore_errors=True)
