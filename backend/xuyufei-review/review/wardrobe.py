@@ -1,14 +1,15 @@
 """The adapter boundary between review rules and the real confirmed closet.
 
 The public review.check signature intentionally has four arguments.  This module
-is configured once by the application at startup so the checker can query only
-confirmed garments for the user it receives.
+can have a startup default or a context-local binding. Temporary bindings must
+not replace another concurrent call's confirmed, user-scoped wardrobe.
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Mapping, Sequence
 from contextlib import contextmanager
+from contextvars import ContextVar
 from inspect import isawaitable
 from typing import Any, Iterator, Protocol, TypeAlias
 
@@ -23,6 +24,9 @@ class ConfirmedWardrobeLoader(Protocol):
 
 
 _loader: ConfirmedWardrobeLoader | None = None
+_scoped_loader: ContextVar[ConfirmedWardrobeLoader | None] = ContextVar(
+    "review_confirmed_wardrobe_loader", default=None
+)
 
 
 def configure_confirmed_wardrobe_loader(loader: ConfirmedWardrobeLoader) -> None:
@@ -46,24 +50,25 @@ def clear_confirmed_wardrobe_loader() -> None:
 
 @contextmanager
 def using_confirmed_wardrobe_loader(loader: ConfirmedWardrobeLoader) -> Iterator[None]:
-    """Temporarily install a loader without changing the four-argument API."""
+    """Bind this call's context without changing the four-argument API."""
 
-    global _loader
-    previous = _loader
-    _loader = loader
+    token = _scoped_loader.set(loader)
     try:
         yield
     finally:
-        _loader = previous
+        _scoped_loader.reset(token)
 
 
 async def load_confirmed_wardrobe(user_id: str) -> list[GarmentRecord]:
-    if _loader is None:
+    loader = _scoped_loader.get()
+    if loader is None:
+        loader = _loader
+    if loader is None:
         raise RuntimeError(
             "No confirmed-wardrobe loader configured. "
             "Register the application's user-scoped closet adapter at startup."
         )
-    result = _loader(user_id)
+    result = loader(user_id)
     if isawaitable(result):
         result = await result
     return list(result)
