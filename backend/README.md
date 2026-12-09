@@ -48,7 +48,7 @@ backend/
     api/           剩余端点的契约占位（Mock）+ 刘博远模块桥接
     main.py        create_app()：唯一启动入口
   alembic/         数据库迁移（0001_initial_schema 建全部表）
-  tests/           262 个用例（含刘博远/唐睿彬/何梓森的用例）
+  tests/           279 个用例（含刘博远/唐睿彬/何梓森的用例）
   docs/            对接说明（推荐模块 PR2、统一数据源与装配入口）
   scripts/         演示数据
   Dockerfile / requirements*.txt / pytest.ini / .env.example
@@ -229,9 +229,9 @@ $env:XCLOSET_WEATHER_FIXTURES = "off"    # 模拟故障 -> WEATHER_UNAVAILABLE
 | `app/integration/xuyufei_review.py:ExternalReview` | 徐宇飞 PR #4 的 `backend/xuyufei-review/` | `XCLOSET_REVIEW_BACKEND=auto` 时自动检测到就切 |
 
 ```powershell
-XCLOSET_REVIEW_BACKEND=auto       # 默认
+XCLOSET_REVIEW_BACKEND=auto       # 默认：有 backend/xuyufei-review 就用徐宇飞的
 XCLOSET_REVIEW_BACKEND=external   # 强制用徐宇飞实现（缺失直接报错，联调用）
-XCLOSET_REVIEW_BACKEND=sql        # 强制用内置实现
+XCLOSET_REVIEW_BACKEND=sql        # 强制用内置实现（docker-compose 里 api/worker 显式固定为 sql）
 ```
 
 适配器负责三件事：按包加载那个带连字符的目录、注入「只返回当前用户已确认单品」的
@@ -264,9 +264,10 @@ XCLOSET_ROUTE_KEYWORD_ONLY=true              # 强制关键词（演示/单测�
 
 ```powershell
 cd backend
-python -m unittest discover -s tests -q     # 262 个
+python -m unittest discover -s tests -q     # 279 个
 python -m pytest -q                          # 等价
 python scripts/acceptance_unified.py         # 统一数据源一键验收（14 项，带 request_id）
+python scripts/verify_postgres.py --url postgresql+psycopg2://...   # PG：迁移+结构校验+验收
 ```
 
 我的覆盖：共享契约字段与序列化、上传四类错误、幂等/超时/原子认领/超时清理/

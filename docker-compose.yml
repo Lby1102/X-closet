@@ -47,6 +47,10 @@ services:
       # celery  = Celery + Redis 队列（03 的目标形态）
       XCLOSET_JOB_BACKEND: polling
       XCLOSET_PRESET_USERS: u_1,u_demo
+      # 复核实现显式固定：API 与 Worker 共用这一份配置，避免两个进程各用一套。
+      # sql      = 内置 SqlWardrobeReview（当前联合验证口径，PR #4 仍是 Draft）
+      # external = 徐宇飞的 review.check（等 #4 合入并复测后再切）
+      XCLOSET_REVIEW_BACKEND: sql
       XCLOSET_WEATHER_FIXTURES: ${XCLOSET_WEATHER_FIXTURES:-}
       XCLOSET_MEDIA_ROOT: /app/uploads
     ports:

@@ -53,6 +53,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--user", default="u_1")
     parser.add_argument("--other", default="u_2")
     parser.add_argument("--weather", default="hot", choices=["hot", "rain", ""])
+    parser.add_argument(
+        "--database-url",
+        default="",
+        help="默认用临时 SQLite；PostgreSQL 联合验证时传 postgresql+psycopg2://...",
+    )
+    parser.add_argument(
+        "--media-root",
+        default="",
+        help="图片落地目录；默认临时目录",
+    )
     args = parser.parse_args(argv)
 
     user, other = args.user, args.other
@@ -60,13 +70,18 @@ def main(argv: list[str] | None = None) -> int:
     other_headers = {"X-User-Id": other}
 
     tmp = Path(tempfile.mkdtemp(prefix="xcloset_accept_"))
+    database_url = args.database_url or f"sqlite:///{(tmp / 'accept.db').as_posix()}"
+    is_postgres = database_url.startswith("postgresql")
     settings = Settings(
         job_backend="inline",
         weather_fixtures=args.weather,
-        database_url=f"sqlite:///{(tmp / 'accept.db').as_posix()}",
-        media_root=str(tmp / "uploads"),
+        database_url=database_url,
+        media_root=args.media_root or str(tmp / "uploads"),
         preset_users=f"{user},{other}",
     )
+    print(f"数据库：{database_url}")
+    if is_postgres:
+        print("（PostgreSQL：表结构需先执行 alembic upgrade head，脚本不自动建表）")
     application = create_app(settings, start_worker=False)
     try:
         with TestClient(application) as client:
