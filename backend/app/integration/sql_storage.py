@@ -15,7 +15,8 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.core.db import Database
 from app.core.time import now_utc_naive
@@ -28,6 +29,7 @@ from app.shared.models import Tags as SharedTags
 __all__ = [
     "SqlFeedbackSource",
     "SqlGarmentRepository",
+    "SqlInspirationRepository",
     "SqlInspirationsAdapter",
     "SqlPreferencesSource",
     "SqlProfileStore",
@@ -130,15 +132,90 @@ class SqlPreferencesSource:
         )
 
 
-class SqlInspirationsAdapter:
-    """``memory`` 需要的「最近三张个人喜好图」，读 ``inspirations`` 表。"""
+class SqlInspirationRepository:
+    """刘博远 ``inspirations.InspirationRepository`` 的 SQL 实现。
+
+    ``inspirations`` 表既是 ``GET /inspirations`` 的数据源，也是趋势采集的落地点
+    （``InspirationsService.add_collected`` -> 本仓库 ``add``）。去重口径与内存实现
+    一致：按 ``_normalize_url`` 归一化后比较。
+    """
 
     def __init__(self, db: Database) -> None:
         self.db = db
 
-    async def recent_image_urls(self, user_id: str, limit: int = 3) -> list[str]:
+    async def add(self, user_id: str, inspiration: Any, created_at: datetime) -> Any:
+        repo.create_inspiration(
+            self.db,
+            user_id,
+            image_id=str(getattr(inspiration, "image_id", "")),
+            image_url=str(getattr(inspiration, "image_url", "")),
+            tags=list(getattr(inspiration, "tags", []) or []),
+            source_url=getattr(inspiration, "source_url", None),
+            created_at=_naive(created_at) if created_at else None,
+        )
+        return inspiration
+
+    async def list_desc(self, user_id: str, limit: int | None = None) -> list[Any]:
         rows = repo.list_inspirations(self.db, user_id)
-        return [item.image_url for item in rows[: max(0, int(limit))]]
+        if limit is not None:
+            if limit <= 0:
+                return []
+            rows = rows[: int(limit)]
+        return rows
+
+    async def find_by_source_url(self, user_id: str, source_url: str) -> Any | None:
+        from app.liuboyuan.inspirations import _normalize_url
+
+        target = _normalize_url(source_url)
+        for row in repo.list_inspirations(self.db, user_id):
+            if row.source_url and _normalize_url(row.source_url) == target:
+                return row
+        return None
+
+    async def find_by_image_url(self, user_id: str, image_url: str) -> Any | None:
+        from app.liuboyuan.inspirations import _normalize_url
+
+        target = _normalize_url(image_url)
+        for row in repo.list_inspirations(self.db, user_id):
+            if _normalize_url(row.image_url) == target:
+                return row
+        return None
+
+
+class SqlInspirationsAdapter:
+    """``memory`` / ``trends`` 注入的喜好图端口，底层是 ``inspirations`` 表。
+
+    * ``recent_image_urls``：推荐读取“最近三张”；
+    * ``add_collected``：趋势采集写入（去重、标签归一化、来源 URL 校验仍由刘博远的
+      ``InspirationsService`` 负责，这里只替换持久化实现，避免两套规则漂移）。
+    """
+
+    def __init__(self, db: Database) -> None:
+        from app.liuboyuan.inspirations import InspirationsService
+
+        self.db = db
+        self._service = InspirationsService(repository=SqlInspirationRepository(db))
+
+    async def recent_image_urls(self, user_id: str, limit: int = 3) -> list[str]:
+        return await self._service.recent_image_urls(user_id, limit)
+
+    async def add_collected(
+        self,
+        user_id: str,
+        *,
+        image_url: str,
+        tags: list[str] | None = None,
+        source_url: str | None = None,
+    ) -> Any | None:
+        return await self._service.add_collected(
+            user_id, image_url=image_url, tags=tags, source_url=source_url
+        )
+
+    def __getattr__(self, name: str) -> Any:
+        """其余方法（``create`` / ``list_items``）直接转给服务实现。"""
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self._service, name)
 
 
 class SqlFeedbackSource:
@@ -207,32 +284,70 @@ class SqlProfileStore:
     async def commit(
         self, user_id: str, state: Any, expected_version: int
     ) -> Any:
+        """原子 CAS：``UPDATE ... WHERE version = expected``，不再「先读后写」。
+
+        两个实例同时读到 v0 时，只有先落库的那条能拿到 ``rowcount == 1``；
+        另一条命中 0 行，回读发现版本已变 -> ``StoreConflict``，不会静默覆盖。
+        """
         from app.liuboyuan.memory import MemoryState, StoreConflict
 
         user = str(user_id)
+        expected = int(expected_version)
+        new_version = int(state.version)
+        weights = dict(state.learned_weights)
+        applied = list(state.applied_feedback_ids)
+        now = now_utc_naive()
+
         with self.db.session() as session:
             row = session.get(ProfileRow, user)
-            current = int(row.version or 0) if row is not None else 0
-            if current != int(expected_version):
-                raise StoreConflict(
-                    f"画像版本已变化（期望 {expected_version}，实际 {current}）"
+            if row is None and expected != 0:
+                raise StoreConflict(f"画像不存在，但期望版本是 {expected}")
+
+            result = session.execute(
+                update(ProfileRow)
+                .where(
+                    ProfileRow.user_id == user,
+                    ProfileRow.version == expected,
                 )
+                .values(
+                    version=new_version,
+                    learned_weights=weights,
+                    applied_feedback_ids=applied,
+                    updated_at=now,
+                )
+            )
+            if result.rowcount == 1:
+                return MemoryState(
+                    version=new_version,
+                    learned_weights=weights,
+                    applied_feedback_ids=applied,
+                )
+
+            # 0 行：要么画像行还不存在（首次提交），要么版本已被别人推进
             if row is None:
-                row = ProfileRow(
-                    user_id=user,
-                    version=0,
-                    explicit={},
-                    learned_weights={},
-                    applied_feedback_ids=[],
-                    updated_at=now_utc_naive(),
+                session.add(
+                    ProfileRow(
+                        user_id=user,
+                        version=new_version,
+                        explicit={},
+                        learned_weights=weights,
+                        applied_feedback_ids=applied,
+                        updated_at=now,
+                    )
                 )
-                session.add(row)
-            row.version = int(state.version)
-            row.learned_weights = dict(state.learned_weights)
-            row.applied_feedback_ids = list(state.applied_feedback_ids)
-            row.updated_at = now_utc_naive()
-        return MemoryState(
-            version=int(state.version),
-            learned_weights=dict(state.learned_weights),
-            applied_feedback_ids=list(state.applied_feedback_ids),
-        )
+                try:
+                    session.flush()
+                except IntegrityError as exc:
+                    # 并发首次提交：另一个实例先插入了，交给调用方重读后重试
+                    raise StoreConflict("画像已被并发创建，请重读后重试") from exc
+                return MemoryState(
+                    version=new_version,
+                    learned_weights=weights,
+                    applied_feedback_ids=applied,
+                )
+
+            session.refresh(row)
+            current = int(row.version or 0)
+            raise StoreConflict(
+                f"画像版本已变化（期望 {expected}，实际 {current}）"
+            )

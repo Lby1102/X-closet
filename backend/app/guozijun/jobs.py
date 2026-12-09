@@ -45,6 +45,7 @@ from typing import Any, Awaitable, Callable, Mapping
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.db import Database
@@ -180,8 +181,14 @@ class JobService:
         job_type: str | JobType,
         params: Mapping[str, Any] | None = None,
         idempotency_key: str | None,
+        session: Session | None = None,
     ) -> Job:
-        """在一个事务里创建任务 + 保存幂等键 + 保存输入，然后投递。"""
+        """在一个事务里创建任务 + 保存幂等键 + 保存输入，然后投递。
+
+        ``session`` 非空时加入调用方事务（不自行提交、也不立即投递）：
+        调用方提交后需要调用 :meth:`dispatch_safely` 把排队中的任务交出去。
+        这是 ``POST /feedback``「反馈与记忆 Job 同一事务」的接入点。
+        """
         user = self._require_text(user_id, "user_id")
         route = self._require_text(path, "path")
         key = self._require_text(idempotency_key, "Idempotency-Key")
@@ -196,9 +203,22 @@ class JobService:
 
         payload = dict(params or {})
         digest = digest_params(payload)
-        created, job_id = self._create_or_reuse(
-            user_id=user, path=route, key=key, job_type=type_value, payload=payload, digest=digest
+        create_kwargs = dict(
+            user_id=user,
+            path=route,
+            key=key,
+            job_type=type_value,
+            payload=payload,
+            digest=digest,
         )
+        if session is not None:
+            _created, job_id = self._create_or_reuse(session=session, **create_kwargs)
+            row = session.get(JobRow, job_id)
+            if row is None:  # pragma: no cover - 刚写入的行不应读不到
+                raise JobNotFound(f"任务不存在：{job_id}")
+            return self._to_job(row)
+
+        created, job_id = self._create_or_reuse(**create_kwargs)
         if created:
             # 投递失败不能把已经提交的任务弄丢：03 要求「投递失败由框架补发 queued 任务」
             self.dispatch_safely(job_id)
@@ -217,25 +237,74 @@ class JobService:
         job_type: str,
         payload: dict[str, Any],
         digest: str,
+        session: Session | None = None,
     ) -> tuple[bool, str]:
-        now = now_utc_naive()
+        if session is not None:
+            return self._create_or_reuse_in(
+                session,
+                user_id=user_id,
+                path=path,
+                key=key,
+                job_type=job_type,
+                payload=payload,
+                digest=digest,
+            )
         try:
-            with self.db.session() as session:
-                existing = session.scalar(
+            with self.db.session() as active:
+                return self._create_or_reuse_in(
+                    active,
+                    user_id=user_id,
+                    path=path,
+                    key=key,
+                    job_type=job_type,
+                    payload=payload,
+                    digest=digest,
+                )
+        except IntegrityError:
+            # 并发提交同一幂等键：唯一约束兜底，回读已有任务
+            with self.db.session() as active:
+                existing = active.scalar(
                     select(IdempotencyRow).where(
                         IdempotencyRow.user_id == user_id,
                         IdempotencyRow.path == path,
                         IdempotencyRow.key == key,
                     )
                 )
-                if existing is not None:
-                    if existing.params_digest != digest:
-                        raise Conflict(
-                            "同一 Idempotency-Key 对应不同输入，拒绝复用原任务"
-                        )
-                    return False, existing.job_id
+                if existing is None:
+                    raise
+                if existing.params_digest != digest:
+                    raise Conflict("同一 Idempotency-Key 对应不同输入，拒绝复用原任务")
+                return False, existing.job_id
 
-                job_id = new_job_id()
+    def _create_or_reuse_in(
+        self,
+        session: Session,
+        *,
+        user_id: str,
+        path: str,
+        key: str,
+        job_type: str,
+        payload: dict[str, Any],
+        digest: str,
+    ) -> tuple[bool, str]:
+        """在给定会话内做「查幂等键 → 建 Job → 建幂等记录」，不提交。"""
+        now = now_utc_naive()
+        existing = session.scalar(
+            select(IdempotencyRow).where(
+                IdempotencyRow.user_id == user_id,
+                IdempotencyRow.path == path,
+                IdempotencyRow.key == key,
+            )
+        )
+        if existing is not None:
+            if existing.params_digest != digest:
+                raise Conflict("同一 Idempotency-Key 对应不同输入，拒绝复用原任务")
+            return False, existing.job_id
+
+        job_id = new_job_id()
+        try:
+            # SAVEPOINT：并发插入撞唯一键时只回滚这一段，外层事务仍可继续
+            with session.begin_nested():
                 session.add(
                     JobRow(
                         job_id=job_id,
@@ -261,22 +330,21 @@ class JobService:
                         created_at=now,
                     )
                 )
-                return True, job_id
+                session.flush()
         except IntegrityError:
-            # 并发提交同一幂等键：唯一约束兜底，回读已有任务
-            with self.db.session() as session:
-                existing = session.scalar(
-                    select(IdempotencyRow).where(
-                        IdempotencyRow.user_id == user_id,
-                        IdempotencyRow.path == path,
-                        IdempotencyRow.key == key,
-                    )
+            existing = session.scalar(
+                select(IdempotencyRow).where(
+                    IdempotencyRow.user_id == user_id,
+                    IdempotencyRow.path == path,
+                    IdempotencyRow.key == key,
                 )
-                if existing is None:
-                    raise
-                if existing.params_digest != digest:
-                    raise Conflict("同一 Idempotency-Key 对应不同输入，拒绝复用原任务")
-                return False, existing.job_id
+            )
+            if existing is None:
+                raise
+            if existing.params_digest != digest:
+                raise Conflict("同一 Idempotency-Key 对应不同输入，拒绝复用原任务")
+            return False, existing.job_id
+        return True, job_id
 
     # ------------------------------------------------------------------ #
     # 查询

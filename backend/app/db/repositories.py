@@ -10,9 +10,12 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Iterable
+from contextlib import contextmanager
+from datetime import datetime
+from typing import Any, Iterable, Iterator
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.db import Database
 from app.core.time import now_utc_naive
@@ -54,6 +57,20 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
+@contextmanager
+def _scope(db: Database, session: Session | None = None) -> Iterator[Session]:
+    """复用调用方事务：传入 ``session`` 时不自开会话、也不提交，由调用方统一提交。
+
+    ``POST /feedback`` 要求「反馈与记忆 Job 同一事务」，因此这里必须能把读写挂在
+    同一个 ``Session`` 上；不传 ``session`` 时保持原有「自开自提交」语义。
+    """
+    if session is not None:
+        yield session
+        return
+    with db.session() as owned:
+        yield owned
+
+
 # --------------------------------------------------------------------------- #
 # 衣橱
 # --------------------------------------------------------------------------- #
@@ -81,9 +98,11 @@ def list_garments(
     return items
 
 
-def get_garment(db: Database, user_id: str, garment_id: str) -> Garment | None:
-    with db.session() as session:
-        row = session.scalar(
+def get_garment(
+    db: Database, user_id: str, garment_id: str, *, session: Session | None = None
+) -> Garment | None:
+    with _scope(db, session) as active:
+        row = active.scalar(
             select(GarmentRow).where(
                 GarmentRow.garment_id == str(garment_id),
                 GarmentRow.user_id == str(user_id),
@@ -214,8 +233,9 @@ def create_inspiration(
     image_url: str,
     tags: Iterable[str] | None = None,
     source_url: str | None = None,
+    created_at: datetime | None = None,
 ) -> Inspiration:
-    now = now_utc_naive()
+    now = created_at or now_utc_naive()
     inspiration_id = new_id("insp")
     payload = [str(item) for item in (tags or [])]
     with db.session() as session:
@@ -336,9 +356,11 @@ def get_recommendation(
         )
 
 
-def get_outfit(db: Database, user_id: str, outfit_id: str) -> Outfit | None:
-    with db.session() as session:
-        row = session.scalar(
+def get_outfit(
+    db: Database, user_id: str, outfit_id: str, *, session: Session | None = None
+) -> Outfit | None:
+    with _scope(db, session) as active:
+        row = active.scalar(
             select(OutfitRow).where(
                 OutfitRow.outfit_id == str(outfit_id), OutfitRow.user_id == str(user_id)
             )
@@ -364,13 +386,14 @@ def create_feedback(
     reason: str | None = None,
     style_tags: Iterable[str] | None = None,
     idempotency_key: str | None = None,
+    session: Session | None = None,
 ) -> FeedbackCreated:
     now = now_utc_naive()
     key = (idempotency_key or "").strip() or None
-    with db.session() as session:
+    with _scope(db, session) as active:
         if key is not None:
             # 02：同一用户同一幂等键只入库一次
-            existing = session.scalar(
+            existing = active.scalar(
                 select(FeedbackRow).where(
                     FeedbackRow.user_id == str(user_id),
                     FeedbackRow.idempotency_key == key,
@@ -381,7 +404,7 @@ def create_feedback(
                     feedback_id=existing.feedback_id, memory_job_id=""
                 )
         feedback_id = new_id("fb")
-        session.add(
+        active.add(
             FeedbackRow(
                 feedback_id=feedback_id,
                 user_id=str(user_id),
