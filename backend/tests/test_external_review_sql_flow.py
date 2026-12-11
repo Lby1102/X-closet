@@ -46,7 +46,7 @@ class ScriptedStylist:
         ids = sorted(item.garment_id for item in context["garments"])
         self.calls.append({
             "user_id": context["user_id"],
-            "wardrobe_ids": ids,
+            "wardrobe_ids": ids.copy(),
             "previous_issues": deepcopy(previous_issues),
         })
         if len(self.calls) <= self.reject_rounds:
@@ -182,9 +182,10 @@ def test_four_argument_review_uses_confirmed_sql_wardrobe(sql_app):
     assert passed.passed and passed.issues == []
     assert not denied.passed
     assert {issue.garment_id for issue in denied.issues} == {foreign}
+    tags = {"tags": {"category": "top", "color": "white"}}
     cross_user_http = [
-        client.get(f"/api/v1/garments/{foreign}", headers=support.headers()).status_code,
-        client.get(f"/api/v1/garments/{ids[0]}", headers=support.headers(OTHER)).status_code,
+        client.patch(f"/api/v1/garments/{foreign}", headers=support.headers(), json=tags).status_code,
+        client.patch(f"/api/v1/garments/{ids[0]}", headers=support.headers(OTHER), json=tags).status_code,
     ]
     assert cross_user_http == [404, 404]
     receipt("review-pass-reject", {
