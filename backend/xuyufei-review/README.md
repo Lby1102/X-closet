@@ -75,12 +75,12 @@ python scripts/run_shared_wardrobe.py --output shared-wardrobe-receipt.json
 
 验证使用合成 1 像素 PNG、手动指定标签、内存图片/衣橱、固定天气和进程内调用，不经过识别模型、HTTP、SQL 或 Worker。它证明主线已有衣橱能与复核共享同一数据源；上传→识别→手动确认→刷新回查的真实后端联测按第二步另行验收。
 
-两套 main 旧模块使用不同目录下的同名 `app` 包，因此同源衣橱脚本与旧推荐编排 unittest 分别在独立进程运行，不把两套 `app` 导入混在一个进程中。
+推荐业务现已迁入统一入口 `backend/app/tangruibin/`。旧的独立推荐项目目录已移除；本目录的推荐编排 unittest 改为导入统一包，使用合成衣橱验证审核规则与两轮修订行为。
 
 ## 推荐装配状态与已有编排证据
 
-当前 main 旧推荐入口仍为 `backend/tangruibin-recommendation/app/main.py`，默认直接创建 `RecommendationService()`，继续使用 Demo 依赖和 `LocalReview`。本次独立模块交付不改变它的启动配置。
+统一 API 入口是 `python -m uvicorn app.main:app --port 8000`（从 `backend/` 运行）；独立 Worker 是 `python -m app.guozijun.worker --loop`。`XCLOSET_REVIEW_BACKEND=external` 时，统一装配层会将本目录的 `review.check(user_id, draft, weather, profile)` 接入推荐和规划服务，并把确认衣橱 loader 绑定到统一 SQL 衣橱服务。API 与 Worker 必须使用相同的 `XCLOSET_DATABASE_URL`。
 
-推荐已有的 `build_recommendation_service(..., review=...)` 位于 `backend/tangruibin-recommendation/app/integrations.py`。后续在统一入口实际创建推荐服务时显式传入本 `review` 模块，并将复核 loader 绑定到推荐使用的同一衣橱实例；仅检出分支或把代码放入仓库不能证明已启用。
+统一接入回归位于 `backend/tests/test_external_review_sql_flow.py`，覆盖 SQL 衣橱、四参数真实复核器、直接通过、修订后通过、两次失败不保存、推荐 GET/反馈/试穿查询和推荐/搭配写入与 Job 成功状态的原子提交。目前这些用例创建隔离的 SQLite 数据库；它们不构成 PostgreSQL 或独立 API/Worker 的运行证明。PostgreSQL 行数及独立进程回执需在配置好的 PostgreSQL 环境中另行复跑。
 
-现有 `test_recommendation_flow.py` 通过 `RecommendationService(review=review, ...)` 验证 A 一次通过才保存、B→A 修订后保存、B→B 返回 `NO_VALID_OUTFIT` 且不保存；衣橱和保存记录均为内存合成样例。唐的原三项独立复测及迁移/ID 回查反馈已有历史记录，无需重复催测。本轮新增交付是 main 基线上的独立接口、同源衣橱接法与 A/B 实测回执；#4 继续 Draft，实际统一服务启用待装配提交与运行记录确认。
+`test_recommendation_flow.py` 通过统一 `RecommendationService(review=review, ...)` 验证 A 一次通过才保存、B→A 修订后保存、B→B 返回 `NO_VALID_OUTFIT` 且不保存；衣橱和保存记录均为内存合成样例。SQL 衣橱与统一 Job/API 的运行结果应以 `backend/tests/test_external_review_sql_flow.py` 的环境化回执为准。
