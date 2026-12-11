@@ -62,21 +62,26 @@ def register(services: Any, *, stylist: Any = None) -> Any:
     async def handler(ctx: Any) -> dict[str, Any]:
         request = RecommendationCreateRequest.model_validate(dict(ctx.params))
         ctx.set_stage("loading_context")
-        result = await service.generate(ctx.user_id, request)
-        ctx.set_stage("saving_recommendation")
-
-        # 落库：与 GET /recommendations/{id}、反馈、试穿读同一组 outfits 行
+        # 获取一次并将同一对象传入生成/复核，落库也存这一份实际使用的快照。
         weather = await services.weather.get(request.city, request.date)
-        saved = repo.save_recommendation(
-            services.db,
-            ctx.user_id,
-            [(outfit.garment_ids, outfit.reason) for outfit in result.outfits],
-            warnings=list(result.warnings),
-            weather_snapshot=weather.model_dump(mode="json"),
-        )
+        result = await service.generate(ctx.user_id, request, weather_override=weather)
+        ctx.set_stage("saving_recommendation")
         for warning in result.warnings:
             ctx.add_warning(warning)
-        return saved.model_dump(mode="json")
+
+        # 与 Job.succeeded/result 同一 SQLAlchemy Session/事务提交。
+        def persist(session: Any) -> dict[str, Any]:
+            saved = repo.save_recommendation_in_session(
+                session,
+                ctx.user_id,
+                [(outfit.garment_ids, outfit.reason) for outfit in result.outfits],
+                warnings=list(result.warnings),
+                weather_snapshot=weather.model_dump(mode="json"),
+            )
+            return saved.model_dump(mode="json")
+
+        ctx.defer_success(persist)
+        return {}
 
     services.jobs.register(JobType.recommendation, handler)
     logger.info("已装配唐睿彬的推荐编排（recommendation handler）")

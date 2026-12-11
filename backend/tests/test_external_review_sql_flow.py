@@ -239,6 +239,11 @@ def run_job(sql_app, reject_rounds, name):
         assert fetched.json()["data"] == result
         saved = repo.get_recommendation(services.db, USER, recommendation_id)
         assert saved.model_dump(mode="json") == result
+        with services.db.session() as session:
+            saved_row = session.get(RecommendationRow, recommendation_id)
+            assert saved_row.weather_snapshot["city"] == REQUEST["city"]
+            assert saved_row.weather_snapshot["date"] == REQUEST["date"]
+            assert saved_row.weather_snapshot["apparent_temp_c"] == 32
         assert repo.get_recommendation(services.db, OTHER, recommendation_id) is None
         assert len(result["outfits"]) == 1
         outfit = result["outfits"][0]
@@ -249,6 +254,26 @@ def run_job(sql_app, reject_rounds, name):
         for garment_id in outfit["garment_ids"]:
             assert repo.get_garment(services.db, USER, garment_id).garment_id == garment_id
             assert repo.get_garment(services.db, OTHER, garment_id) is None
+
+        feedback = client.post(
+            "/api/v1/feedback",
+            headers={**support.headers(), "Idempotency-Key": f"feedback-{name}"},
+            json={"outfit_id": outfit["outfit_id"], "action": "like"},
+        )
+        assert feedback.status_code == 201, feedback.text
+        tryon_image_id = seed_image(services, USER, f"tryon-{name}")
+        tryon = support.submit(
+            client,
+            "/api/v1/tryons",
+            {
+                "person_image_id": tryon_image_id,
+                "outfit_id": outfit["outfit_id"],
+                "garment_id": outfit["garment_ids"][0],
+            },
+            key=f"tryon-{name}",
+        )
+        assert tryon.status_code == 202, tryon.text
+        assert tryon.json()["data"]["params"]["outfit_id"] == outfit["outfit_id"]
         assert row_counts(services) == {"recommendations": before["recommendations"] + 1,
                                        "outfits": before["outfits"] + 1}
         denied = [
@@ -259,6 +284,7 @@ def run_job(sql_app, reject_rounds, name):
         record["readback"] = {
             "http_recommendation": fetched.json()["data"],
             "sql_recommendation": saved.model_dump(mode="json"),
+            "weather_snapshot": saved_row.weather_snapshot,
             "sql_outfit": outfit, "garment_ids": sorted(ids),
             "cross_user_http_statuses": denied, "sql_other_user_returns_none": True,
         }
@@ -276,3 +302,30 @@ def test_reject_then_revise_job_saves_only_accepted_outfit(sql_app):
 
 def test_two_rejections_fail_job_without_saving(sql_app):
     run_job(sql_app, 2, "two-rejections")
+
+
+def test_recommendation_rows_roll_back_if_job_success_commit_fails(sql_app):
+    """业务行与 Job 成功状态共用事务，写入失败不能留下孤立推荐。"""
+    client, services, _stylist, ids, _foreign, _unconfirmed = sql_app
+    before = row_counts(services)
+
+    async def handler(ctx):
+        def persist(session):
+            repo.save_recommendation_in_session(
+                session,
+                ctx.user_id,
+                [(ids, "原子提交故障注入")],
+                weather_snapshot={"apparent_temp_c": 32},
+            )
+            raise RuntimeError("模拟写入 Job 成功结果前失败")
+
+        ctx.defer_success(persist)
+        return {"not_committed": True}
+
+    services.jobs.register("recommendation", handler)
+    response = support.submit(client, "/api/v1/recommendations", REQUEST, key="atomic-failure")
+    assert response.status_code == 202, response.text
+    job = support.wait_job(client, response.json()["data"]["job_id"])
+    assert job["status"] == "failed", job
+    assert job["result"] is None
+    assert row_counts(services) == before

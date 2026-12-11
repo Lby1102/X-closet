@@ -290,6 +290,25 @@ def save_recommendation(
     weather_snapshot: dict[str, Any] | None = None,
 ) -> Recommendation:
     """把若干套搭配落库并返回 02 的 ``Recommendation``。"""
+    with db.session() as session:
+        return save_recommendation_in_session(
+            session,
+            user_id,
+            outfits,
+            warnings=warnings,
+            weather_snapshot=weather_snapshot,
+        )
+
+
+def save_recommendation_in_session(
+    session: Session,
+    user_id: str,
+    outfits: list[tuple[list[str], str]],
+    *,
+    warnings: list[str] | None = None,
+    weather_snapshot: dict[str, Any] | None = None,
+) -> Recommendation:
+    """在调用方事务中保存推荐与搭配，供 Job 结果原子提交使用。"""
     now = now_utc_naive()
     recommendation_id = new_id("rec")
     saved: list[Outfit] = []

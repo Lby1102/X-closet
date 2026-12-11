@@ -113,6 +113,7 @@ class JobContext:
     runner: "JobService"
     deps: Any = None
     warnings: list[str] = field(default_factory=list)
+    success_writer: Callable[[Any], Mapping[str, Any] | None] | None = None
 
     # ---- 进度 ------------------------------------------------------------ #
     def set_stage(self, stage: str) -> None:
@@ -124,6 +125,14 @@ class JobContext:
         text = str(message or "").strip()
         if text:
             self.warnings.append(text)
+
+    def defer_success(
+        self, writer: Callable[[Any], Mapping[str, Any] | None]
+    ) -> None:
+        """Defer SQL side effects until the result and succeeded state share a transaction."""
+        if self.success_writer is not None:
+            raise RuntimeError("Job 只能注册一个成功事务写入器")
+        self.success_writer = writer
 
     def param(self, name: str, default: Any = None) -> Any:
         return self.params.get(name, default)
@@ -431,6 +440,12 @@ class JobService:
                     CODES.INVALID_INPUT, f"任务类型未注册处理函数：{row.type}"
                 )
             result = await asyncio.wait_for(handler(ctx), timeout=self.timeout)
+            self._finish_succeeded(
+                job_id,
+                dict(result or {}),
+                ctx.warnings,
+                success_writer=ctx.success_writer,
+            )
         except asyncio.TimeoutError:
             self._finish_failed(
                 job_id,
@@ -452,17 +467,23 @@ class JobService:
             error = self._to_job_error(exc)
             self._finish_failed(job_id, error, stage="failed")
             logger.info("任务失败 job=%s code=%s msg=%s", job_id, error.code, error.message)
-        else:
-            self._finish_succeeded(job_id, dict(result or {}), ctx.warnings)
-
         return self.get_snapshot(job_id)
 
     def _finish_succeeded(
-        self, job_id: str, result: dict[str, Any], warnings: list[str]
+        self,
+        job_id: str,
+        result: dict[str, Any],
+        warnings: list[str],
+        *,
+        success_writer: Callable[[Any], Mapping[str, Any] | None] | None = None,
     ) -> None:
-        """结果与成功状态**一起提交**（03）。"""
+        """业务结果（如推荐/搭配）与 Job 成功状态在同一事务提交。"""
         now = now_utc_naive()
         with self.db.session() as session:
+            if success_writer is not None:
+                persisted_result = success_writer(session)
+                if persisted_result is not None:
+                    result = dict(persisted_result)
             session.execute(
                 update(JobRow)
                 .where(JobRow.job_id == str(job_id))
