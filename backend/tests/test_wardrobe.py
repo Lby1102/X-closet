@@ -32,6 +32,14 @@ from app.liuboyuan.recognition import (
     InvalidTags,
     normalize_tags,
 )
+from app.liuboyuan.wardrobe import (
+    HashImageEmbedder,
+    InMemoryGarmentVectorStore,
+    WardrobeService,
+)
+from app.shared.models import Category as SharedCategory
+from app.shared.models import Garment as SharedGarment
+from app.shared.models import Tags as SharedTags
 
 USER = "u_1"
 OTHER = "u_2"
@@ -401,6 +409,170 @@ class InvalidModelOutputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(done.error.code, "UPSTREAM_FAILED")
         self.assertIn("识别结果不可用", done.error.message)
         self.assertTrue(done.error.retryable)
+
+
+class _SharedCategoryRepository:
+    """模拟 SQL 衣橱适配器：返回共享 Garment，``tags.category`` 是 ``Category`` 枚举。
+
+    与 ``app/integration/sql_storage.SqlGarmentRepository`` 的返回形态一致，
+    用来锁死「共享枚举不能把向量索引键写成 ``Category.top``」这条边界。
+    """
+
+    def __init__(self, user_id: str, garment: SharedGarment) -> None:
+        self.user_id = str(user_id)
+        self.garment = garment
+
+    async def list(self, user_id: str, category=None):  # noqa: ANN001
+        if str(user_id) != self.user_id:
+            return []
+        return [self.garment]
+
+    async def get(self, user_id: str, garment_id: str):  # noqa: ANN201
+        if str(user_id) == self.user_id and str(garment_id) == self.garment.garment_id:
+            return self.garment
+        return None
+
+    async def add(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        raise NotImplementedError
+
+    async def replace(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        raise NotImplementedError
+
+    def set_category(self, category: str) -> None:
+        """模拟另一个实例 PATCH 了品类（SQL 里的最新值变了）。"""
+        self.garment = self.garment.model_copy(
+            update={
+                "tags": self.garment.tags.model_copy(
+                    update={"category": SharedCategory(category)}
+                )
+            }
+        )
+
+
+class VectorCategoryValueTests(unittest.IsolatedAsyncioTestCase):
+    """共享 ``Category`` 枚举进入向量索引/检索时必须归一成 02 的实际取值。"""
+
+    async def asyncSetUp(self) -> None:
+        self.services = build_services(users=(USER,))
+        image = await upload(self.services, payload=b"shared-category")
+        self.store = InMemoryGarmentVectorStore()
+        self.repository = _SharedCategoryRepository(
+            USER,
+            SharedGarment(
+                garment_id="gar_shared",
+                image_id=image["image_id"],
+                image_url=image["image_url"],
+                tags=SharedTags(category=SharedCategory.top, color="white"),
+            ),
+        )
+        self.wardrobe = WardrobeService(
+            images=self.services.images,
+            repository=self.repository,
+            embedder=HashImageEmbedder(),
+            vectors=self.store,
+        )
+
+    async def test_vector_store_normalizes_shared_category_enum(self) -> None:
+        await self.store.upsert_garment(
+            USER,
+            garment_id="gar_enum",
+            category=SharedCategory.top,
+            vector=[1.0] * 512,
+            model="hash-embed-512",
+        )
+        # 索引键是 "top"（不是 "Category.top"）
+        self.assertEqual(await self.store.indexed_categories(USER), {"gar_enum": "top"})
+        by_enum = await self.store.search_garments(
+            USER, category=SharedCategory.top, vector=[1.0] * 512, limit=10
+        )
+        by_str = await self.store.search_garments(
+            USER, category="top", vector=[1.0] * 512, limit=10
+        )
+        self.assertEqual([item[0] for item in by_enum], ["gar_enum"])
+        self.assertEqual([item[0] for item in by_str], ["gar_enum"])
+        self.assertEqual(
+            await self.store.search_garments(
+                USER, category="bottom", vector=[1.0] * 512, limit=10
+            ),
+            [],
+        )
+
+    async def test_ensure_indexed_stores_plain_value_for_shared_garment(self) -> None:
+        failed = await self.wardrobe.ensure_indexed(USER)
+        self.assertEqual(failed, [])
+        self.assertEqual(await self.store.indexed_categories(USER), {"gar_shared": "top"})
+        hits = await self.store.search_garments(
+            USER, category="top", vector=[1.0] * 512, limit=10
+        )
+        self.assertEqual([item[0] for item in hits], ["gar_shared"])
+
+    async def test_ensure_indexed_reconciles_category_changed_by_other_instance(self) -> None:
+        # 本实例先建立「旧品类」索引
+        await self.wardrobe.ensure_indexed(USER)
+        self.assertEqual(await self.store.indexed_categories(USER), {"gar_shared": "top"})
+
+        # 另一个实例把 SQL 里的品类改成 bottom（本实例向量仍是 top）
+        self.repository.set_category("bottom")
+        failed = await self.wardrobe.ensure_indexed(USER)
+        self.assertEqual(failed, [])
+
+        # 对账后索引与 SQL 最新品类一致：旧品类不再命中
+        self.assertEqual(
+            await self.store.indexed_categories(USER), {"gar_shared": "bottom"}
+        )
+        self.assertEqual(
+            await self.store.search_garments(
+                USER, category="top", vector=[1.0] * 512, limit=10
+            ),
+            [],
+        )
+        hits = await self.store.search_garments(
+            USER, category="bottom", vector=[1.0] * 512, limit=10
+        )
+        self.assertEqual([item[0] for item in hits], ["gar_shared"])
+
+
+class IntakeAndPatchIndexTests(unittest.IsolatedAsyncioTestCase):
+    """确认入库与 PATCH 换品类后，索引里都应是 02 的实际品类值。"""
+
+    async def asyncSetUp(self) -> None:
+        self.store = InMemoryGarmentVectorStore()
+        self.services = build_services(users=(USER,), vectors=self.store)
+
+    async def asyncTearDown(self) -> None:
+        await self.services.jobs.wait_all(timeout=5)
+
+    async def test_create_indexes_plain_category_value(self) -> None:
+        image = await upload(self.services, payload=b"intake-plain")
+        created = await self.services.api.create_garment(
+            USER, {"image_id": image["image_id"], "tags": tags(category="top")}
+        )
+        self.assertEqual(created.status_code, 201)
+        garment_id = created.body["data"]["garment_id"]
+        self.assertEqual(
+            await self.store.indexed_categories(USER), {garment_id: "top"}
+        )
+
+    async def test_patch_category_reindexes_with_plain_value(self) -> None:
+        image = await upload(self.services, payload=b"patch-plain")
+        created = await self.services.api.create_garment(
+            USER, {"image_id": image["image_id"], "tags": tags(category="top")}
+        )
+        garment_id = created.body["data"]["garment_id"]
+
+        patched = await self.services.api.update_garment(
+            USER, garment_id, {"tags": {"category": "outerwear", "color": "white"}}
+        )
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(
+            await self.store.indexed_categories(USER), {garment_id: "outerwear"}
+        )
+        self.assertEqual(
+            await self.store.search_garments(
+                USER, category="top", vector=[1.0] * 512, limit=10
+            ),
+            [],
+        )
 
 
 class NormalizeTagsTests(unittest.TestCase):

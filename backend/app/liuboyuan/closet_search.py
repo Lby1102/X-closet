@@ -12,6 +12,9 @@
 3. 向量按品类召回：对衣橱中实际存在的品类逐类调用向量检索，各取前 limit；
 4. 向量缺失先懒补建；补建仍失败则跳过该件并给出 warnings（``search`` 的返回
    契约不变，编排层可用 :meth:`ClosetSearchService.search_with_warnings`）；
+4.1 每次检索先由 ``wardrobe.ensure_indexed`` 与 SQL 最新品类对账；对不上的旧索引
+   当场重建。返回候选前再按 SQL 最新品类过滤一次，保证旧品类残留向量不会按旧
+   品类混进结果、挤占召回名额。共享 ``Category`` 枚举统一归一成实际值（``"top"``）；
 5. 参考图不是当前用户的 -> 404 IMAGE_NOT_FOUND；图片向量化或向量检索不可用
    -> 502 UPSTREAM_FAILED（retryable），由编排决定转 warning 还是终止。
 """
@@ -25,6 +28,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .common import ModuleError, brief
 from .recognition import CATEGORIES
+from .wardrobe import category_value
 
 __all__ = [
     "DEFAULT_SEARCH_LIMIT",
@@ -140,7 +144,8 @@ class ClosetSearchService:
             raise SearchUpstreamError(f"参考图向量生成失败：{brief(exc)}") from exc
 
         by_id = {garment.garment_id: garment for garment in garments}
-        present = {garment.tags.category for garment in garments}
+        # 共享 Tags.category 是 str 枚举；统一成 02 的实际取值再与 CATEGORIES 比较
+        present = {category_value(garment.tags.category) for garment in garments}
         candidates: list[Candidate] = []
         for category in CATEGORIES:
             if category not in present:
@@ -164,6 +169,17 @@ class ClosetSearchService:
                         "向量结果未对应到衣橱记录，已忽略 user=%s garment=%s",
                         user,
                         garment_id,
+                    )
+                    continue
+                if category_value(garment.tags.category) != category:
+                    # 旧品类残留向量（别的实例已改品类、本实例还没重建）：跳过，
+                    # 否则会把「按旧品类」召回的候选混进结果、挤占召回名额。
+                    logger.debug(
+                        "旧品类向量已跳过 user=%s garment=%s index=%s sql=%s",
+                        user,
+                        garment_id,
+                        category,
+                        category_value(garment.tags.category),
                     )
                     continue
                 candidates.append(

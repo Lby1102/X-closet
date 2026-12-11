@@ -1,5 +1,10 @@
 # X-Closet 多模态推荐模块
 
+> **已迁入统一后端**：代码现在位于 `backend/app/tangruibin/`，由骨架装配成
+> `recommendation` 任务处理函数，启动方式是 `cd backend && uvicorn app.main:app --port 8000`。
+> 迁移说明见 [../docs/统一数据源与装配入口.md](../docs/统一数据源与装配入口.md)；
+> 本目录只保留需求清单与说明，`app/main.py` 已删除（不再单独启动第二个 FastAPI 应用）。
+
 这是唐睿彬个人负责部分的可运行实现，覆盖推荐编排、近期对话压缩、候选过滤、搭配生成、复核修订和推荐查询。项目使用 FastAPI、Pydantic 2 和 asyncio；本地默认使用演示适配器，接口契约可在 `/docs` 和 `/openapi.json` 查看。
 
 ## 启动

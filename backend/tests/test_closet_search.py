@@ -36,6 +36,9 @@ from app.liuboyuan.wardrobe import (
     WardrobeService,
     cosine_similarity,
 )
+from app.shared.models import Category as SharedCategory
+from app.shared.models import Garment as SharedGarment
+from app.shared.models import Tags as SharedTags
 
 USER = "u_1"
 OTHER = "u_2"
@@ -121,6 +124,15 @@ class BrokenSearchStore(InMemoryGarmentVectorStore):
 class BrokenIndexedStore(InMemoryGarmentVectorStore):
     async def indexed_garments(self, user_id: str) -> set[str]:
         raise RuntimeError("pgvector 索引不可用")
+
+    async def indexed_categories(self, user_id: str) -> dict[str, str]:
+        raise RuntimeError("pgvector 索引不可用")
+
+
+class LegacyIndexedStore(InMemoryGarmentVectorStore):
+    """旧版向量存储：没有 ``indexed_categories``，只支持「只补缺失」的对账。"""
+
+    indexed_categories = None  # type: ignore[assignment]
 
 
 class BrokenWardrobeRepository:
@@ -297,6 +309,70 @@ class CategoryChangeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(candidates[0].score, 1.0)
 
 
+class StaleCategoryIndexTests(unittest.IsolatedAsyncioTestCase):
+    """旧品类残留向量不能按旧品类返回、挤占召回名额（防御性过滤）。"""
+
+    async def test_stale_index_candidate_is_not_returned_under_old_category(self) -> None:
+        services = build_services(users=(USER,))
+        reference = await upload(services, payload=b"stale-ref")
+        store = InMemoryGarmentVectorStore()
+        vector = [1.0] * 512
+        # SQL（衣橱仓储）里的最新品类：gar_left 仍是 top，gar_moved 已被别的实例改成 bottom
+        left = SharedGarment(
+            garment_id="gar_left",
+            image_id=reference["image_id"],
+            image_url=reference["image_url"],
+            tags=SharedTags(category=SharedCategory.top, color="white"),
+        )
+        moved = SharedGarment(
+            garment_id="gar_moved",
+            image_id=reference["image_id"],
+            image_url=reference["image_url"],
+            tags=SharedTags(category=SharedCategory.bottom, color="white"),
+        )
+        # 本实例向量索引还是旧快照：gar_moved 仍挂在 top 下（对账失败/旧实现）
+        await store.upsert_garment(
+            USER, garment_id="gar_left", category="top", vector=vector, model="m"
+        )
+        await store.upsert_garment(
+            USER, garment_id="gar_moved", category="top", vector=vector, model="m"
+        )
+        wardrobe = _StaleWardrobeStub(
+            [left, moved], embedder=HashImageEmbedder(), vectors=store
+        )
+        closet = ClosetSearchService(wardrobe=wardrobe, images=services.images)
+
+        candidates = await closet.search(USER, reference["image_id"], limit=10)
+        ids = [item.garment_id for item in candidates]
+        self.assertIn("gar_left", ids)  # 真实 top 仍能召回
+        self.assertNotIn("gar_moved", ids)  # 旧品类残留不能混进 top 结果
+        self.assertEqual(ids.count("gar_moved"), 0)
+        self.assertEqual(len(ids), len(set(ids)))
+
+
+class _StaleWardrobeStub:
+    """模拟「别的实例已改 SQL 品类、本实例向量索引还是旧品类」的衣橱读端口。"""
+
+    def __init__(self, garments, *, embedder, vectors) -> None:  # noqa: ANN001
+        self._garments = list(garments)
+        self._embedder = embedder
+        self._vectors = vectors
+
+    async def list(self, user_id: str, category=None):  # noqa: ANN001, ANN201
+        return list(self._garments)
+
+    async def ensure_indexed(self, user_id: str) -> list[str]:
+        return []  # 模拟本实例未能对账（旧实现 / 向量写入失败）
+
+    @property
+    def embedder(self):  # noqa: ANN201
+        return self._embedder
+
+    @property
+    def vectors(self):  # noqa: ANN201
+        return self._vectors
+
+
 class VectorAvailabilityTests(unittest.IsolatedAsyncioTestCase):
     async def test_missing_vector_triggers_lazy_rebuild(self) -> None:
         store = InMemoryGarmentVectorStore()
@@ -311,6 +387,20 @@ class VectorAvailabilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(warnings, [])
         self.assertEqual([item.garment_id for item in candidates], [garment["garment_id"]])
         self.assertEqual(candidates[0].score, 1.0)  # 补建后仍指向同一张服装图
+
+    async def test_legacy_store_without_category_reconcile_still_rebuilds_missing(self) -> None:
+        # 兼容老实现：向量存储没有 indexed_categories 时退回「只补缺失」的对账
+        store = LegacyIndexedStore()
+        services = build_services(users=(USER,), vectors=store)
+        garment = await add_garment(services, payload=b"legacy-photo")
+        await store.clear(USER)
+        reference = await upload(services, payload=b"legacy-photo")
+
+        candidates, warnings = await services.closet.search_with_warnings(
+            USER, reference["image_id"]
+        )
+        self.assertEqual(warnings, [])
+        self.assertEqual([item.garment_id for item in candidates], [garment["garment_id"]])
 
     async def test_rebuild_failure_reports_warning_and_skips(self) -> None:
         services = build_services(users=(USER,), vectors=BrokenUpsertStore())
@@ -485,6 +575,29 @@ class VectorStoreTests(unittest.IsolatedAsyncioTestCase):
             USER, category="outerwear", vector=vector, limit=10
         )
         self.assertEqual([item[0] for item in moved], ["g_1"])
+
+    async def test_shared_category_enum_is_normalized_to_plain_value(self) -> None:
+        store = InMemoryGarmentVectorStore()
+        vector = [1.0, 0.0]
+        # 共享契约的 Category 是 str 枚举，写进去必须是 "top" 而不是 "Category.top"
+        await store.upsert_garment(
+            USER,
+            garment_id="g_enum",
+            category=SharedCategory.top,
+            vector=vector,
+            model="m",
+        )
+        self.assertEqual(await store.indexed_categories(USER), {"g_enum": "top"})
+        enum_hits = await store.search_garments(
+            USER, category=SharedCategory.top, vector=vector, limit=10
+        )
+        self.assertEqual([item[0] for item in enum_hits], ["g_enum"])
+        self.assertEqual(
+            await store.search_garments(
+                USER, category="bottom", vector=vector, limit=10
+            ),
+            [],
+        )
 
     async def test_dimension_mismatch_scores_zero(self) -> None:
         store = InMemoryGarmentVectorStore()
