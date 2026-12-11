@@ -32,9 +32,12 @@ class RecommendationService:
         self.recommendations: dict[tuple[str, str], Recommendation] = {}
         self.weather_snapshots: dict[tuple[str, str], Weather] = {}
 
-    async def generate(self, user_id: str, request: RecommendationRequest) -> Recommendation:
+    async def generate(self, user_id: str, request: RecommendationRequest,
+                       weather_override: Weather | None = None) -> Recommendation:
         # Required reads run concurrently. A trend outage is the one best-effort dependency.
-        weather_task = self.weather.get(request.city, request.date)
+        async def provided_weather():
+            return weather_override
+        weather_task = provided_weather() if weather_override is not None else self.weather.get(request.city, request.date)
         garments_task = self.wardrobe.list_confirmed(user_id)
         profile_task = self.profile.get(user_id)
         trend_task = self.trends.search_with_warnings(
@@ -91,6 +94,7 @@ class RecommendationService:
         }
         previous_issues: list[dict] = []
         accepted: RecommendationDraft | None = None
+        self.review_calls_last_run = 0
         for attempt in range(2):
             try:
                 draft = await self.stylist.propose(context, previous_issues or None)
@@ -99,6 +103,7 @@ class RecommendationService:
             if not draft.outfits:
                 raise WorkflowError("NO_VALID_OUTFIT", "当前衣橱无法组成一套完整搭配。")
             checked = await self.review.check(user_id, draft, weather, profile)
+            self.review_calls_last_run += 1
             if checked.passed:
                 accepted = draft
                 break
