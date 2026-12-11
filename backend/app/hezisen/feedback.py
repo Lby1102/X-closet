@@ -57,26 +57,28 @@ async def create_feedback(
     if outfit is None:
         raise NotFound(f"搭配不存在：{outfit_id}")
 
-    # 幂等去重：同一用户同一 Idempotency-Key 只入库一次（repo 内唯一键兜底）
-    saved = repo.create_feedback(
-        db,
-        user_id,
-        outfit_id=outfit_id,
-        action=action.value,
-        reason=reason,
-        style_tags=_style_tags_from_outfit(db, user_id, outfit),
-        idempotency_key=idempotency_key,
-    )
-
-    # 03：反馈入库后创建记忆任务；同一反馈重复提交只产生一个记忆任务
-    key = (idempotency_key or f"fb-{saved.feedback_id}").strip()
-    job = await jobs.submit(
-        user_id=user_id,
-        path="/api/v1/feedback#memory",
-        job_type="memory_update",
-        params={"feedback_id": saved.feedback_id, "outfit_id": outfit_id},
-        idempotency_key=f"{key}::memory",
-    )
-    return FeedbackCreated(
-        feedback_id=saved.feedback_id, memory_job_id=job.job_id
-    )
+    # 03：反馈、记忆 Job 与幂等键在同一事务提交；Job 仅在提交后投递。
+    with db.session() as session:
+        saved = repo.create_feedback(
+            db,
+            user_id,
+            outfit_id=outfit_id,
+            action=action.value,
+            reason=reason,
+            style_tags=_style_tags_from_outfit(db, user_id, outfit),
+            idempotency_key=idempotency_key,
+            session=session,
+        )
+        key = (idempotency_key or f"fb-{saved.feedback_id}").strip()
+        job = await jobs.submit(
+            user_id=user_id,
+            path="/api/v1/feedback#memory",
+            job_type="memory_update",
+            params={"feedback_id": saved.feedback_id, "outfit_id": outfit_id},
+            idempotency_key=f"{key}::memory",
+            session=session,
+        )
+        created = FeedbackCreated(
+            feedback_id=saved.feedback_id, memory_job_id=job.job_id
+        )
+    return created

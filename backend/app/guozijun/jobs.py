@@ -39,12 +39,14 @@ import hashlib
 import json
 import logging
 import uuid
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Awaitable, Callable, Mapping
 
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.db import Database
@@ -180,8 +182,9 @@ class JobService:
         job_type: str | JobType,
         params: Mapping[str, Any] | None = None,
         idempotency_key: str | None,
+        session: Session | None = None,
     ) -> Job:
-        """在一个事务里创建任务 + 保存幂等键 + 保存输入，然后投递。"""
+        """创建任务 + 保存幂等键与输入；外部 Session 由调用方统一提交。"""
         user = self._require_text(user_id, "user_id")
         route = self._require_text(path, "path")
         key = self._require_text(idempotency_key, "Idempotency-Key")
@@ -197,16 +200,31 @@ class JobService:
         payload = dict(params or {})
         digest = digest_params(payload)
         created, job_id = self._create_or_reuse(
-            user_id=user, path=route, key=key, job_type=type_value, payload=payload, digest=digest
+            user_id=user,
+            path=route,
+            key=key,
+            job_type=type_value,
+            payload=payload,
+            digest=digest,
+            session=session,
         )
         if created:
-            # 投递失败不能把已经提交的任务弄丢：03 要求「投递失败由框架补发 queued 任务」
-            self.dispatch_safely(job_id)
+            if session is None:
+                # 投递失败不能把已提交的任务弄丢，queued 任务可由框架补发。
+                self.dispatch_safely(job_id)
+            else:
+                # 与业务写入共用事务时，提交前不可让 Worker 读到未提交任务。
+                def dispatch_after_commit(_session: Session) -> None:
+                    self.dispatch_safely(job_id)
+
+                event.listen(
+                    session, "after_commit", dispatch_after_commit, once=True
+                )
         logger.info(
             "任务%s user=%s type=%s job=%s", "创建" if created else "复用",
             user, type_value, job_id,
         )
-        return self.get_snapshot(job_id)
+        return self.get_snapshot(job_id, session=session)
 
     def _create_or_reuse(
         self,
@@ -217,10 +235,13 @@ class JobService:
         job_type: str,
         payload: dict[str, Any],
         digest: str,
+        session: Session | None = None,
     ) -> tuple[bool, str]:
         now = now_utc_naive()
         try:
-            with self.db.session() as session:
+            with (
+                self.db.session() if session is None else nullcontext(session)
+            ) as session:
                 existing = session.scalar(
                     select(IdempotencyRow).where(
                         IdempotencyRow.user_id == user_id,
@@ -285,9 +306,13 @@ class JobService:
         """按用户查询任务；不存在或属于他人 → 404。"""
         return self._to_job(self._load_row(user_id, job_id))
 
-    def get_snapshot(self, job_id: str) -> Job:
+    def get_snapshot(
+        self, job_id: str, *, session: Session | None = None
+    ) -> Job:
         """内部用：不校验用户（调用方已经鉴权过）。"""
-        with self.db.session() as session:
+        with (
+            self.db.session() if session is None else nullcontext(session)
+        ) as session:
             row = session.get(JobRow, str(job_id))
             if row is None:  # pragma: no cover - 提交后立即读，不应发生
                 raise JobNotFound(f"任务不存在：{job_id}")

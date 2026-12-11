@@ -10,9 +10,11 @@
 from __future__ import annotations
 
 import uuid
+from contextlib import nullcontext
 from typing import Any, Iterable
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.db import Database
 from app.core.time import now_utc_naive
@@ -364,10 +366,11 @@ def create_feedback(
     reason: str | None = None,
     style_tags: Iterable[str] | None = None,
     idempotency_key: str | None = None,
+    session: Session | None = None,
 ) -> FeedbackCreated:
     now = now_utc_naive()
     key = (idempotency_key or "").strip() or None
-    with db.session() as session:
+    with (db.session() if session is None else nullcontext(session)) as session:
         if key is not None:
             # 02：同一用户同一幂等键只入库一次
             existing = session.scalar(

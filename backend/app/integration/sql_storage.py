@@ -15,12 +15,13 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.core.db import Database
 from app.core.time import now_utc_naive
 from app.db import repositories as repo
-from app.db.models import FeedbackRow, ProfileRow
+from app.db.models import FeedbackRow, InspirationRow, ProfileRow
 from app.shared.models import Garment as SharedGarment
 from app.shared.models import Preferences as SharedPreferences
 from app.shared.models import Tags as SharedTags
@@ -131,7 +132,7 @@ class SqlPreferencesSource:
 
 
 class SqlInspirationsAdapter:
-    """``memory`` 需要的「最近三张个人喜好图」，读 ``inspirations`` 表。"""
+    """喜好图 SQL 适配：记忆读最近三张，趋势采集写新图。"""
 
     def __init__(self, db: Database) -> None:
         self.db = db
@@ -139,6 +140,38 @@ class SqlInspirationsAdapter:
     async def recent_image_urls(self, user_id: str, limit: int = 3) -> list[str]:
         rows = repo.list_inspirations(self.db, user_id)
         return [item.image_url for item in rows[: max(0, int(limit))]]
+
+    async def add_collected(
+        self,
+        user_id: str,
+        *,
+        image_url: str,
+        tags: list[str] | None = None,
+        source_url: str | None = None,
+    ) -> Any | None:
+        """按图片 URL 去重后写入 ``inspirations``，与内存实现口径一致。"""
+        from app.liuboyuan.inspirations import default_image_ingest
+
+        remote = str(image_url).strip()
+        with self.db.session() as session:
+            existing = session.scalar(
+                select(InspirationRow).where(
+                    InspirationRow.user_id == str(user_id),
+                    InspirationRow.image_url == remote,
+                )
+            )
+        if existing is not None:
+            return None
+
+        image_id, stored_url = await default_image_ingest(remote)
+        return repo.create_inspiration(
+            self.db,
+            user_id,
+            image_id=image_id,
+            image_url=stored_url,
+            tags=tags,
+            source_url=source_url,
+        )
 
 
 class SqlFeedbackSource:
@@ -210,27 +243,41 @@ class SqlProfileStore:
         from app.liuboyuan.memory import MemoryState, StoreConflict
 
         user = str(user_id)
-        with self.db.session() as session:
-            row = session.get(ProfileRow, user)
-            current = int(row.version or 0) if row is not None else 0
-            if current != int(expected_version):
-                raise StoreConflict(
-                    f"画像版本已变化（期望 {expected_version}，实际 {current}）"
-                )
-            if row is None:
-                row = ProfileRow(
-                    user_id=user,
-                    version=0,
-                    explicit={},
-                    learned_weights={},
-                    applied_feedback_ids=[],
-                    updated_at=now_utc_naive(),
-                )
-                session.add(row)
-            row.version = int(state.version)
-            row.learned_weights = dict(state.learned_weights)
-            row.applied_feedback_ids = list(state.applied_feedback_ids)
-            row.updated_at = now_utc_naive()
+        values = {
+            "version": int(state.version),
+            "learned_weights": dict(state.learned_weights),
+            "applied_feedback_ids": list(state.applied_feedback_ids),
+            "updated_at": now_utc_naive(),
+        }
+        try:
+            with self.db.session() as session:
+                row = session.get(ProfileRow, user)
+                current = int(row.version or 0) if row is not None else 0
+                if current != int(expected_version):
+                    raise StoreConflict(
+                        f"画像版本已变化（期望 {expected_version}，实际 {current}）"
+                    )
+                if row is None:
+                    session.add(
+                        ProfileRow(user_id=user, explicit={}, **values)
+                    )
+                    session.flush()
+                else:
+                    # 读后的版本可能已被其他实例推进，必须以条件 UPDATE 的
+                    # rowcount 判定胜负，不能再用普通赋值覆盖整行。
+                    result = session.execute(
+                        update(ProfileRow)
+                        .where(
+                            ProfileRow.user_id == user,
+                            ProfileRow.version == int(expected_version),
+                        )
+                        .values(**values)
+                    )
+                    if result.rowcount != 1:
+                        raise StoreConflict("画像版本已变化，请重试")
+        except IntegrityError as exc:
+            # 两个实例同时创建首行时，由主键保证只有一个事务成功。
+            raise StoreConflict("画像已被其他实例创建，请重试") from exc
         return MemoryState(
             version=int(state.version),
             learned_weights=dict(state.learned_weights),
