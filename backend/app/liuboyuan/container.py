@@ -67,24 +67,34 @@ def build_services(
     embedder: Any = None,
     vectors: Any = None,
     image_store: Any = None,
+    wardrobe_repository: Any = None,
     fetcher: Any = None,
     extractor: Any = None,
     feedback: Any = None,
     preferences: Any = None,
+    inspirations: Any = None,
+    profile_store: Any = None,
     trend_sources: Iterable[str] | None = None,
+    trend_repository: Any = None,
     settings: Any = None,
     now: Any = None,
 ) -> Services:
-    """装配全 Mock 可跑的服务；真实实现按参数替换（都是可选的端口注入）。"""
+    """装配全 Mock 可跑的服务；真实实现按参数替换（都是可选的端口注入）。
+
+    骨架（郭子骏）在 ``app/api/legacy_bridge.py`` 里传入的四个真实实现：
+    ``image_store``（图片上传）、``wardrobe_repository``（garments 表）、
+    ``preferences`` / ``profile_store`` / ``feedback`` / ``inspirations``（SQL 表）。
+    """
     user_directory = Users(users)
     images = image_store or InMemoryImageStore()
     image_embedder = embedder or HashImageEmbedder()
     vector_store = vectors or InMemoryGarmentVectorStore()
     vision_analyzer = vision or HeuristicVisionAnalyzer()
 
-    inspirations = InspirationsService()
+    inspiration_service = inspirations or InspirationsService()
     trends = TrendsService(
-        inspirations=inspirations,
+        repository=trend_repository,
+        inspirations=inspiration_service,
         fetcher=fetcher,
         extractor=extractor,
         sources=list(trend_sources) if trend_sources is not None else None,
@@ -93,13 +103,18 @@ def build_services(
     memory_kwargs: dict[str, Any] = {
         "feedback": feedback,
         "preferences": preferences,
-        "inspirations": inspirations,
+        "inspirations": inspiration_service,
     }
+    if profile_store is not None:
+        memory_kwargs["store"] = profile_store
     wardrobe_kwargs: dict[str, Any] = {
         "images": images,
         "embedder": image_embedder,
         "vectors": vector_store,
     }
+    if wardrobe_repository is not None:
+        # 真实数据源：garments 表（见 app/integration/sql_storage.py）
+        wardrobe_kwargs["repository"] = wardrobe_repository
     if now is not None:  # 测试/演示注入时钟（30 天窗口、排序）
         memory_kwargs["now"] = now
         wardrobe_kwargs["now"] = now
@@ -114,7 +129,7 @@ def build_services(
         images=images,
         recognition=recognition,
         wardrobe=wardrobe,
-        inspirations=inspirations,
+        inspirations=inspiration_service,
         trends=trends,
         jobs=jobs,
     )
@@ -129,7 +144,7 @@ def build_services(
         recognition=recognition,
         wardrobe=wardrobe,
         closet=closet,
-        inspirations=inspirations,
+        inspirations=inspiration_service,
         trends=trends,
         memory=memory,
         api=api,
