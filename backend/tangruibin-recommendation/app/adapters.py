@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import os
 from typing import Protocol
 
 from app.schemas import Candidate, Garment, Preferences, Profile, RecommendationDraft, ReviewResult, Scene, Tags, Trend, Weather
@@ -39,6 +40,18 @@ class ReviewPort(Protocol):
 
 class DemoWeather:
     async def get(self, city: str, day: date) -> Weather:
+        fixture = os.getenv("XCLOSET_WEATHER_FIXTURES", "off").strip().lower()
+        if fixture == "off":
+            return Weather(apparent_temp_c=26, rain_probability=0, wind_kph=5,
+                           fetched_at=datetime.now(timezone.utc))
+        if fixture == "hot":
+            return Weather(apparent_temp_c=32, rain_probability=0, wind_kph=4,
+                           fetched_at=datetime.now(timezone.utc))
+        if fixture == "rain":
+            return Weather(apparent_temp_c=9, rain_probability=85, wind_kph=22,
+                           fetched_at=datetime.now(timezone.utc))
+        if fixture == "fail":
+            raise RuntimeError("固定天气夹具模拟天气服务故障")
         return Weather(apparent_temp_c=18, rain_probability=15, wind_kph=8,
                        fetched_at=datetime.now(timezone.utc))
 
@@ -59,17 +72,29 @@ class DemoWardrobe:
             Garment(garment_id="g_shoes_white", image_id="img_shoes_white", image_url="/demo/sneakers.jpg",
                     tags=Tags(category="shoes", color="白色", warmth="light", style_tags=["休闲"])),
         ]
+        self.fixture_items = [
+            Garment(garment_id="g_fx_top", image_id="img_fx_top", image_url="/media/fixture/img_fx_top.jpg",
+                    tags=Tags(category="top", color="blue", pattern="solid", fit="regular", warmth="light", style_tags=["minimal"])),
+            Garment(garment_id="g_fx_bottom", image_id="img_fx_bottom", image_url="/media/fixture/img_fx_bottom.jpg",
+                    tags=Tags(category="bottom", color="navy", pattern="solid", fit="regular", warmth="light", style_tags=["minimal"])),
+            Garment(garment_id="g_fx_shoes", image_id="img_fx_shoes", image_url="/media/fixture/img_fx_shoes.jpg",
+                    tags=Tags(category="shoes", color="black", pattern="solid", fit="regular", warmth="light", style_tags=["minimal"])),
+        ]
 
     async def list_confirmed(self, user_id: str) -> list[Garment]:
-        return list(self.items)
+        return list(self.fixture_items if user_id == "u_fx_review" else self.items)
 
     async def search(self, user_id: str, image_id: str, limit: int = 10) -> list[Candidate]:
+        items = self.fixture_items if user_id == "u_fx_review" else self.items
         return [Candidate(garment_id=g.garment_id, image_url=g.image_url, score=0.9 - i * 0.05)
-                for i, g in enumerate(self.items[:limit])]
+                for i, g in enumerate(items[:limit])]
 
 
 class DemoProfile:
     async def get(self, user_id: str) -> Profile:
+        if user_id == "u_fx_review":
+            return Profile(explicit=Preferences(liked_styles=["minimal"], avoid_tags=["plaid"]),
+                           learned_weights={}, inspiration_image_urls=[], version=1)
         return Profile(explicit=Preferences(liked_styles=["简约", "通勤"], avoid_tags=[]),
                        learned_weights={"简约": 0.2}, inspiration_image_urls=[], version=1)
 
@@ -124,13 +149,40 @@ class RuleBasedStylist:
         return RecommendationDraft(outfits=output[:2])
 
 
+class FixedReviewStylist:
+    """Deterministic fixture generator for the three review acceptance paths."""
+
+    def __init__(self, fallback):
+        self.fallback = fallback
+
+    async def propose(self, context: dict, previous_issues: list[dict] | None = None) -> RecommendationDraft:
+        request = context.get("request")
+        marker = (request.request or "").strip().upper() if request else ""
+        if context.get("user_id") != "u_fx_review" or not marker.startswith("FIXTURE:"):
+            return await self.fallback.propose(context, previous_issues)
+        case = marker.split(":", 1)[1]
+        if case == "PASS":
+            return RecommendationDraft(outfits=[{"garment_ids": ["g_fx_top", "g_fx_bottom", "g_fx_shoes"],
+                                                  "reason": "轻薄的纯色搭配，适合温暖无雨的通勤日。"}])
+        if case == "REVISE":
+            shoe = "g_fx_missing" if not previous_issues else "g_fx_shoes"
+        elif case == "FAIL":
+            shoe = "g_fx_missing" if not previous_issues else "g_fx_still_missing"
+        else:
+            raise ValueError("固定样例 request 仅支持 FIXTURE:PASS、FIXTURE:REVISE、FIXTURE:FAIL")
+        return RecommendationDraft(outfits=[{"garment_ids": ["g_fx_top", "g_fx_bottom", shoe],
+                                              "reason": "轻薄的纯色搭配，适合温暖无雨的通勤日。"}])
+
+
 class LocalReview:
     """Demo checker using the same four-argument contract as the review module."""
     def __init__(self, wardrobe: WardrobePort):
         self.wardrobe = wardrobe
+        self.calls = 0
 
     async def check(self, user_id: str, draft: RecommendationDraft, weather: Weather,
                     profile: Profile) -> ReviewResult:
+        self.calls += 1
         confirmed = await self.wardrobe.list_confirmed(user_id)
         confirmed_ids = {garment.garment_id for garment in confirmed}
         issues = []

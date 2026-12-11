@@ -1,6 +1,6 @@
 # X-Closet 多模态推荐模块
 
-这是唐睿彬个人负责部分的可运行实现，覆盖推荐编排、近期对话压缩、候选过滤、搭配生成、复核修订和推荐查询。项目使用 FastAPI、Pydantic 2 和 asyncio；本地默认使用演示适配器，接口契约可在 `/docs` 和 `/openapi.json` 查看。
+这是唐睿彬负责模块的独立验收入口，包含推荐编排、Job API、可独立启动的轮询 Worker、天气、多日规划和意图路由。固定验收输入使用本地样例，服务接口可在 `/docs` 和 `/openapi.json` 查看。
 
 ## 启动
 
@@ -15,8 +15,16 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8000
 ```
+
+再开一个 PowerShell 窗口，进入同一目录并启动独立 Worker：
+
+```powershell
+.\.venv\Scripts\python.exe -m app.worker
+```
+
+API 和 Worker 通过同一个 `runtime/tasks.sqlite3` 队列文件交接任务。验收固定输入时 `.env.example` 默认设 `XCLOSET_WEATHER_FIXTURES=warm`；真实天气运行时清空该值并使用 Open-Meteo。Worker 日志会显示认领的 `job_id`、任务结果和本次复核调用次数。
 
 若 PowerShell 阻止激活虚拟环境，可跳过激活，改用：
 
@@ -26,7 +34,7 @@ uvicorn app.main:app --reload
 ```
 
 
-服务默认只接受预置演示用户 `demo-user`。发送请求时带 `X-User-Id: demo-user`。启动时会读取本文件夹的 `.env`；修改其中的 `ALLOWED_USER_IDS` 可设置本地演示用户列表。生产环境必须替换为项目统一的用户认证和隔离实现。
+服务启动时会读取本文件夹的 `.env`。默认允许 `demo-user` 和三分支固定验收用户 `u_fx_review`。推荐和规划请求必须带 `Idempotency-Key`；相同输入复用原 Job，不同输入返回 409。生产环境应将 SQLite `JobStore` 替换为刘博远本地验证的 PostgreSQL Job 存储，并接入统一认证。
 
 ### 与共享服务接口对接
 
@@ -41,7 +49,20 @@ uvicorn app.main:app --reload
 
 `app/integrations.py` 提供组合入口；应用接入时把共享服务实例传入即可。用户 ID 会由推荐流程透传给衣橱、图片检索、画像和趋势接口。当前独立运行仍使用项目自带的 `Demo*` 服务。
 
-默认演示账号仍为 `demo-user`。衣橱、图片、任务和推荐都保存在进程内存中，重启服务会重新生成演示数据。
+### 推荐处理器接口
+
+`app.processor.recommendation_processor(service)` 返回共享任务框架可注册的处理函数。调用签名与 Job 框架约定一致：
+
+```python
+async def handler(ctx: JobContext) -> dict:
+    ...
+
+services.jobs.register("recommendation", recommendation_processor(service))
+```
+
+`JobContext` 使用共享框架字段：`user_id`、`params`、`param()`、`set_stage()`、`add_warning()`。处理器只返回 `dict`；推荐结果、天气快照及规划结果由 Worker 在任务成功时一并保存。当前目录的独立 API 以同一处理器契约接 SQLite 队列；接入刘的 PostgreSQL JobService 时复用处理器，不沿用这份本地队列存储。
+
+默认演示账号为 `demo-user`。固定复核账号 `u_fx_review` 使用文档中的三件合成衣物。Job 和已通过的推荐写入 SQLite，API 或 Worker 重启后仍可查询；只有复核通过才会写推荐记录。Worker 与 API 必须使用同一目录和相同 `XCLOSET_TASK_DB`。
 
 ## 一次推荐请求
 
@@ -67,7 +88,7 @@ Content-Type: application/json
 }
 ```
 
-创建请求返回 HTTP 202 和 Job。客户端继续每两秒查询 `GET /api/v1/jobs/{job_id}`，直到 `succeeded` 或 `failed`。成功 Job 的 `result` 包含 `recommendation_id`、搭配和警告；天气快照单独保存供内部记录使用。然后可用 `GET /api/v1/recommendations/{recommendation_id}` 读取已保存结果。重复提交相同用户、路径、幂等键和请求体会复用 Job；同键不同请求体返回 409。
+创建请求返回 HTTP 202 和 Job。客户端继续每两秒查询 `GET /api/v1/jobs/{job_id}`，直到 `succeeded` 或 `failed`。成功 Job 的 `result` 包含 `recommendation_id`、搭配和警告；天气快照与推荐在成功事务中一并保存。然后可用 `GET /api/v1/recommendations/{recommendation_id}` 读取已保存结果。重复提交相同用户、路径、幂等键和请求体会复用 Job；同键不同请求体返回 409。
 
 成功结果结构示意：
 
@@ -92,7 +113,33 @@ Content-Type: application/json
 }
 ```
 
-失败仍通过 Job 查询：例如天气依赖失败时 `status=failed`、`result=null`、`error.code=WEATHER_UNAVAILABLE`；衣橱为空为 `WARDROBE_EMPTY`；没有合格搭配或复核两次未通过为 `NO_VALID_OUTFIT`。趋势不可用时任务继续，并在 `warnings` 中写入 `TREND_UNAVAILABLE`。参考图检索不可用也会带警告并回退到合规衣橱候选。
+失败仍通过 Job 查询：天气依赖失败时 `status=failed`、`result=null`、`error.code=WEATHER_UNAVAILABLE`；衣橱为空为 `WARDROBE_EMPTY`；没有合格搭配或复核两次未通过为 `NO_VALID_OUTFIT`。趋势不可用时任务继续并带 `TREND_UNAVAILABLE` 警告。参考图检索不可用也会带警告并回退到合规衣橱候选。
+
+### 三种固定复核联调结果
+
+在 API 与 Worker 都启动后运行：
+
+```powershell
+py -3.12 scripts/acceptance_worker.py
+```
+
+脚本按顺序提交三条固定请求、轮询 Job 直到结束，并检查 SQLite 中已保存的推荐数：
+
+| 请求文字 | 复核路径 | 期望保存数 |
+| --- | --- | ---: |
+| `FIXTURE:PASS` | 首次复核通过 | 1 |
+| `FIXTURE:REVISE` | 首次草案含无效鞋，按 issue 修订成 `g_fx_shoes` 后通过 | 1 |
+| `FIXTURE:FAIL` | 两轮草案都含无效鞋，Job 返回 `NO_VALID_OUTFIT` | 0 |
+
+脚本输出提交与轮询的 `request_id`、`job_id`、最终状态及保存数。Worker 控制台记录每个 Job 的复核次数。
+
+### 多日规划与意图路由
+
+`POST /api/v1/plans` 创建 `type=plan` Job；Worker 并行读取各日天气，逐日调用推荐与复核，并在 `max_items` 内选择跨日搭配。结果可由 `GET /api/v1/plans/{plan_id}` 查询。
+
+`POST /api/v1/assistant/route` 是同步接口。配置 `XCLOSET_TEXT_API_KEY` 后使用 OpenAI 兼容文本接口抽取意图和参数；未配置密钥或模型调用失败时用关键词规则回退。
+
+天气固定模式：`warm`（26℃晴）、`hot`（32℃晴）、`rain`（9℃有雨）、`fail`（模拟天气错误）。留空时调用 Open-Meteo，并缓存 30 分钟。
 
 ## 代码分层
 
@@ -104,8 +151,6 @@ Content-Type: application/json
 
 ## 适配和当前边界
 
-当前目录没有组内后端代码、真实数据库、Redis/Celery、天气服务、衣橱服务、趋势/偏好服务、徐宇飞的复核器或视觉语言模型凭证。因此默认的 `Demo*` 适配器和 `RuleBasedStylist` 用于本地展示接口与控制流；它不是视觉模型，也不代表真实天气或个人衣橱数据。适配器接口已经留好，接入时应替换演示对象。
-
-Job 和 Recommendation 暂存于进程内存，服务重启后会清空；实际项目应改接郭子骏提供的 PostgreSQL 事务、Redis/Celery Worker 和共享 Job 查询。天气过滤阈值（低于 8℃、高于或等于 28℃）是可调整的演示策略，因为作业材料没有给出精确公式。图片地址在上下文中以 ID/URL 字段传递；接入多模态模型时需由图像存储适配器解析参考图并向模型传递候选图与最近三张灵感图。
+此 `1240ec0` 基线没有刘博远尚未合入的统一 PostgreSQL 后端。因此当前独立验收目录用 SQLite `JobStore` 验证 API 与 Worker 的跨进程队列、幂等、认领和成功原子保存；固定输入使用演示衣橱、画像及确定性生成器。拿到刘本地已验证的统一后端后，应把 `JobStore` 换成统一 Job/PostgreSQL 服务，并把演示衣橱、画像和本地复核替换为共享服务与徐宇飞的复核实现。默认 `RuleBasedStylist` 只验证编排流程，不是视觉语言模型。天气过滤温度阈值是演示策略；图片地址在上下文中以 ID/URL 字段传递，接入多模态模型时仍需真实图片存储与模型适配器。
 
 本实现对外路径遵循 `/api/v1` 契约。缺少/未知用户为 401，幂等冲突为 409，请求字段无效为 422。天气、衣橱和搭配等后台执行错误写入 Job.error；查询 Job 本身仍返回 200。API Key 不放入代码，应通过本地 `.env` 或部署密钥配置注入。

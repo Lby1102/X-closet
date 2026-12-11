@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date as Date, datetime, timezone
 from enum import Enum
 from typing import Any
 from uuid import uuid4
@@ -32,11 +32,52 @@ class RecommendationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     city: str = Field(min_length=1, max_length=100)
-    date: date
+    date: Date
     scene: Scene
     request: str | None = Field(default=None, max_length=4000)
     reference_image_id: str | None = None
     messages: list[ChatMessage] = Field(default_factory=list, max_length=100)
+
+
+class PlanDayRequest(BaseModel):
+    date: Date
+    scene: Scene
+
+
+class PlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    city: str = Field(min_length=1, max_length=100)
+    days: list[PlanDayRequest] = Field(min_length=1, max_length=7)
+    max_items: int = Field(ge=1, le=100)
+
+
+class AssistantAction(str, Enum):
+    wardrobe = "wardrobe"
+    recommend = "recommend"
+    tryon = "tryon"
+    plan = "plan"
+    clarify = "clarify"
+
+
+class AssistantContext(BaseModel):
+    city: str | None = None
+    date: Date | None = None
+    scene: Scene | None = None
+    outfit_id: str | None = None
+
+
+class AssistantRouteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    image_ids: list[str] = Field(default_factory=list)
+    context: AssistantContext | None = None
+
+
+class AssistantRouteResponse(BaseModel):
+    action: AssistantAction
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    missing_fields: list[str] = Field(default_factory=list)
+    question: str | None = None
 
 
 class Tags(BaseModel):

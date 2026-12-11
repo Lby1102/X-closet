@@ -7,8 +7,8 @@ from datetime import date
 from app.adapters import (DemoProfile, DemoTrends, DemoWardrobe, DemoWeather, LocalReview,
                           RuleBasedStylist, season_for)
 from app.context import compress
-from app.schemas import (ChatMessage, Garment, Job, JobStatus, MessageRole, Outfit, Profile, Recommendation,
-                         RecommendationDraft, RecommendationRequest, ReviewIssue, Weather)
+from app.schemas import (ChatMessage, Garment, MessageRole, Outfit, Profile, Recommendation,
+                         RecommendationDraft, RecommendationRequest, Weather)
 
 
 class WorkflowError(Exception):
@@ -31,9 +31,12 @@ class RecommendationService:
         self.recommendations: dict[tuple[str, str], Recommendation] = {}
         self.weather_snapshots: dict[tuple[str, str], Weather] = {}
 
-    async def generate(self, user_id: str, request: RecommendationRequest) -> Recommendation:
+    async def generate(self, user_id: str, request: RecommendationRequest,
+                       weather_override: Weather | None = None) -> Recommendation:
         # Required reads run concurrently. A trend outage is the one best-effort dependency.
-        weather_task = self.weather.get(request.city, request.date)
+        async def provided_weather():
+            return weather_override
+        weather_task = provided_weather() if weather_override is not None else self.weather.get(request.city, request.date)
         garments_task = self.wardrobe.list_confirmed(user_id)
         profile_task = self.profile.get(user_id)
         trend_task = self.trends.search_with_warnings(
@@ -90,6 +93,7 @@ class RecommendationService:
         }
         previous_issues: list[dict] = []
         accepted: RecommendationDraft | None = None
+        self.review_calls_last_run = 0
         for attempt in range(2):
             try:
                 draft = await self.stylist.propose(context, previous_issues or None)
@@ -98,6 +102,7 @@ class RecommendationService:
             if not draft.outfits:
                 raise WorkflowError("NO_VALID_OUTFIT", "当前衣橱无法组成一套完整搭配。")
             checked = await self.review.check(user_id, draft, weather, profile)
+            self.review_calls_last_run += 1
             if checked.passed:
                 accepted = draft
                 break
@@ -138,32 +143,4 @@ class RecommendationService:
                 continue
             result.append(garment)
         return result
-
-
-class InMemoryJobStore:
-    """Development adapter. Replace with the shared PostgreSQL/Redis task framework."""
-    def __init__(self):
-        self.jobs: dict[tuple[str, str], Job] = {}
-        self.idempotency: dict[tuple[str, str, str], tuple[str, str]] = {}
-        self.tasks: set[asyncio.Task] = set()
-
-    def create(self, user_id: str, idempotency_key: str, input_fingerprint: str, request_id: str) -> tuple[Job, bool]:
-        key = (user_id, "/api/v1/recommendations", idempotency_key)
-        existing = self.idempotency.get(key)
-        if existing:
-            old_fingerprint, job_id = existing
-            if old_fingerprint != input_fingerprint:
-                raise WorkflowError("IDEMPOTENCY_CONFLICT", "相同 Idempotency-Key 已用于不同请求内容。")
-            return self.jobs[(user_id, job_id)], False
-        job = Job(request_id=request_id)
-        self.jobs[(user_id, job.job_id)] = job
-        self.idempotency[key] = (input_fingerprint, job.job_id)
-        return job, True
-
-    def get(self, user_id: str, job_id: str) -> Job | None:
-        return self.jobs.get((user_id, job_id))
-
-    def add_task(self, task: asyncio.Task) -> None:
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
 
