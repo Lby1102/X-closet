@@ -184,5 +184,5 @@ def _install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(status_code=500, content=error_payload(error, rid))
 
 
-#: uvicorn 入口：``uvicorn app.main:app``
-app = create_app()
+#: API 入口不启用进程内 Worker；``app.guozijun.worker`` 是独立 Worker 进程。
+app = create_app(start_worker=False)

@@ -81,6 +81,6 @@ python scripts/run_shared_wardrobe.py --output shared-wardrobe-receipt.json
 
 统一 API 入口是 `python -m uvicorn app.main:app --port 8000`（从 `backend/` 运行）；独立 Worker 是 `python -m app.guozijun.worker --loop`。`XCLOSET_REVIEW_BACKEND=external` 时，统一装配层会将本目录的 `review.check(user_id, draft, weather, profile)` 接入推荐和规划服务，并把确认衣橱 loader 绑定到统一 SQL 衣橱服务。API 与 Worker 必须使用相同的 `XCLOSET_DATABASE_URL`。
 
-统一接入回归位于 `backend/tests/test_external_review_sql_flow.py`，覆盖 SQL 衣橱、四参数真实复核器、直接通过、修订后通过、两次失败不保存、推荐 GET/反馈/试穿查询和推荐/搭配写入与 Job 成功状态的原子提交。目前这些用例创建隔离的 SQLite 数据库；它们不构成 PostgreSQL 或独立 API/Worker 的运行证明。PostgreSQL 行数及独立进程回执需在配置好的 PostgreSQL 环境中另行复跑。
+统一接入回归位于 `backend/tests/test_external_review_sql_flow.py`，覆盖 SQL 衣橱、四参数真实复核器、直接通过、修订后通过、两次失败不保存、推荐 GET/反馈/试穿查询和推荐/搭配写入与 Job 成功状态的原子提交。该测试文件创建隔离 SQLite 数据库。真实 PostgreSQL 和独立 API/Worker 三场景验收用 `backend/scripts/acceptance_review_worker.py`：设置指向专用 `xcloset_acceptance` 数据库的 `XCLOSET_DATABASE_URL` 后运行；脚本会迁移数据库、分别启动 API 与 Worker、验证两进程使用同一 URL，并输出 Job 状态、复核次数、行数变化及 GET 回查回执。
 
 `test_recommendation_flow.py` 通过统一 `RecommendationService(review=review, ...)` 验证 A 一次通过才保存、B→A 修订后保存、B→B 返回 `NO_VALID_OUTFIT` 且不保存；衣橱和保存记录均为内存合成样例。SQL 衣橱与统一 Job/API 的运行结果应以 `backend/tests/test_external_review_sql_flow.py` 的环境化回执为准。

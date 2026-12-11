@@ -193,5 +193,11 @@ class ExternalReview:
                 "backend": "xuyufei-review",
             }
         )
+        logger.info(
+            "review call backend=xuyufei-review user=%s passed=%s issue_count=%d",
+            user_id,
+            result.passed,
+            len(result.issues),
+        )
         if len(self.calls) > self._keep:
             del self.calls[: len(self.calls) - self._keep]

@@ -312,31 +312,30 @@ def save_recommendation_in_session(
     now = now_utc_naive()
     recommendation_id = new_id("rec")
     saved: list[Outfit] = []
-    with db.session() as session:
-        for garment_ids, reason in outfits:
-            outfit_id = new_id("outfit")
-            session.add(
-                OutfitRow(
-                    outfit_id=outfit_id,
-                    user_id=str(user_id),
-                    garment_ids=list(garment_ids),
-                    reason=reason,
-                    created_at=now,
-                )
-            )
-            saved.append(
-                Outfit(outfit_id=outfit_id, garment_ids=list(garment_ids), reason=reason)
-            )
+    for garment_ids, reason in outfits:
+        outfit_id = new_id("outfit")
         session.add(
-            RecommendationRow(
-                recommendation_id=recommendation_id,
+            OutfitRow(
+                outfit_id=outfit_id,
                 user_id=str(user_id),
-                outfit_ids=[item.outfit_id for item in saved],
-                warnings=list(warnings or []),
-                weather_snapshot=weather_snapshot,
+                garment_ids=list(garment_ids),
+                reason=reason,
                 created_at=now,
             )
         )
+        saved.append(
+            Outfit(outfit_id=outfit_id, garment_ids=list(garment_ids), reason=reason)
+        )
+    session.add(
+        RecommendationRow(
+            recommendation_id=recommendation_id,
+            user_id=str(user_id),
+            outfit_ids=[item.outfit_id for item in saved],
+            warnings=list(warnings or []),
+            weather_snapshot=weather_snapshot,
+            created_at=now,
+        )
+    )
     return Recommendation(
         recommendation_id=recommendation_id,
         outfits=saved,

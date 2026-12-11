@@ -158,19 +158,26 @@ class FixedReviewStylist:
     async def propose(self, context: dict, previous_issues: list[dict] | None = None) -> RecommendationDraft:
         request = context.get("request")
         marker = (request.request or "").strip().upper() if request else ""
-        if context.get("user_id") != "u_fx_review" or not marker.startswith("FIXTURE:"):
+        if not marker.startswith("FIXTURE:"):
             return await self.fallback.propose(context, previous_issues)
+        by_category: dict[str, str] = {}
+        for garment in context.get("garments", []):
+            by_category.setdefault(garment.tags.category, garment.garment_id)
+        try:
+            valid_ids = [by_category[category] for category in ("top", "bottom", "shoes")]
+        except KeyError as exc:
+            raise ValueError("固定复核样例需要已确认的 top、bottom、shoes 单品") from exc
         case = marker.split(":", 1)[1]
         if case == "PASS":
-            return RecommendationDraft(outfits=[{"garment_ids": ["g_fx_top", "g_fx_bottom", "g_fx_shoes"],
+            return RecommendationDraft(outfits=[{"garment_ids": valid_ids,
                                                   "reason": "轻薄的纯色搭配，适合温暖无雨的通勤日。"}])
         if case == "REVISE":
-            shoe = "g_fx_missing" if not previous_issues else "g_fx_shoes"
+            ids = [*valid_ids[:2], "g_fx_missing"] if not previous_issues else valid_ids
         elif case == "FAIL":
-            shoe = "g_fx_missing" if not previous_issues else "g_fx_still_missing"
+            ids = [*valid_ids[:2], "g_fx_missing"] if not previous_issues else [*valid_ids[:2], "g_fx_still_missing"]
         else:
             raise ValueError("固定样例 request 仅支持 FIXTURE:PASS、FIXTURE:REVISE、FIXTURE:FAIL")
-        return RecommendationDraft(outfits=[{"garment_ids": ["g_fx_top", "g_fx_bottom", shoe],
+        return RecommendationDraft(outfits=[{"garment_ids": ids,
                                               "reason": "轻薄的纯色搭配，适合温暖无雨的通勤日。"}])
 
 

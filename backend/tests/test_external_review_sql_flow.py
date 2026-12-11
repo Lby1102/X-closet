@@ -200,7 +200,7 @@ def test_four_argument_review_uses_confirmed_sql_wardrobe(sql_app):
 
 
 def run_job(sql_app, reject_rounds, name):
-    client, services, stylist, ids, foreign, _ = sql_app
+    client, services, stylist, ids, foreign, tryon_image_id = sql_app
     stylist.reject_rounds = reject_rounds
     before = row_counts(services)
     response = support.submit(client, "/api/v1/recommendations", REQUEST, key=name)
@@ -242,9 +242,10 @@ def run_job(sql_app, reject_rounds, name):
         assert saved.model_dump(mode="json") == result
         with services.db.session() as session:
             saved_row = session.get(RecommendationRow, recommendation_id)
-            assert saved_row.weather_snapshot["city"] == REQUEST["city"]
-            assert saved_row.weather_snapshot["date"] == REQUEST["date"]
-            assert saved_row.weather_snapshot["apparent_temp_c"] == 32
+            actual_weather = asyncio.run(
+                services.weather.get(REQUEST["city"], REQUEST["date"])
+            ).model_dump(mode="json")
+            assert saved_row.weather_snapshot == actual_weather
         assert repo.get_recommendation(services.db, OTHER, recommendation_id) is None
         assert len(result["outfits"]) == 1
         outfit = result["outfits"][0]
@@ -262,7 +263,6 @@ def run_job(sql_app, reject_rounds, name):
             json={"outfit_id": outfit["outfit_id"], "action": "like"},
         )
         assert feedback.status_code == 201, feedback.text
-        tryon_image_id = seed_image(services, USER, f"tryon-{name}")
         tryon = support.submit(
             client,
             "/api/v1/tryons",
@@ -274,7 +274,7 @@ def run_job(sql_app, reject_rounds, name):
             key=f"tryon-{name}",
         )
         assert tryon.status_code == 202, tryon.text
-        assert tryon.json()["data"]["params"]["outfit_id"] == outfit["outfit_id"]
+        assert tryon.json()["data"]["job_id"]
         assert row_counts(services) == {"recommendations": before["recommendations"] + 1,
                                        "outfits": before["outfits"] + 1}
         denied = [

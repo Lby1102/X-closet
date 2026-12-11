@@ -158,6 +158,11 @@ def _assemble_modules(
     if services.wardrobe is None:
         logger.info("衣橱服务不可用，推荐编排继续使用契约占位实现")
         return
+    if stylist is None and services.settings.review_scenario_stylist:
+        from app.tangruibin.adapters import FixedReviewStylist, RuleBasedStylist
+
+        stylist = FixedReviewStylist(RuleBasedStylist())
+        logger.warning("固定复核验收 stylist 已启用；仅用于显式验收配置")
     try:
         from app.tangruibin import register as register_recommendation
 

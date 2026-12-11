@@ -105,6 +105,8 @@ class Settings(BaseSettings):
     # sql    = 强制用内置 SqlWardrobeReview
     # external = 强制用徐宇飞的 review.check（缺失时报错）
     review_backend: str = "auto"
+    # 显式验收开关：用固定 PASS / REVISE / FAIL 输入替代生成器。
+    review_scenario_stylist: bool = False
 
     extra: dict = Field(default_factory=dict)
 
