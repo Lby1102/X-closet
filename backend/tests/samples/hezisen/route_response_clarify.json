@@ -1,0 +1,6 @@
+{
+  "action": "clarify",
+  "arguments": {},
+  "missing_fields": ["city", "date", "scene"],
+  "question": "请问城市、日期、场景是？"
+}

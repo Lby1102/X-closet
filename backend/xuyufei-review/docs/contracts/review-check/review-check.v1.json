@@ -1,0 +1,49 @@
+{
+  "fixture_version": "v1",
+  "note": "合成通勤场景；衣物和天气均为测试数据，图片路径不可用于看图。每例仅 input 是函数入参，expected 是待确认的期望值。",
+  "confirmed_wardrobe_by_user": {
+    "u_fx_review": [
+      {
+        "garment_id": "g_fx_top", "image_id": "img_fx_top", "image_url": "/media/fixture/img_fx_top.jpg",
+        "tags": {"category": "top", "color": "blue", "pattern": "solid", "fit": "regular", "warmth": "light", "style_tags": ["minimal"]}
+      },
+      {
+        "garment_id": "g_fx_bottom", "image_id": "img_fx_bottom", "image_url": "/media/fixture/img_fx_bottom.jpg",
+        "tags": {"category": "bottom", "color": "navy", "pattern": "solid", "fit": "regular", "warmth": "light", "style_tags": ["minimal"]}
+      },
+      {
+        "garment_id": "g_fx_shoes", "image_id": "img_fx_shoes", "image_url": "/media/fixture/img_fx_shoes.jpg",
+        "tags": {"category": "shoes", "color": "black", "pattern": "solid", "fit": "regular", "warmth": "light", "style_tags": ["minimal"]}
+      }
+    ]
+  },
+  "cases": {
+    "A_pass": {
+      "input": {
+        "user_id": "u_fx_review",
+        "draft": {"outfits": [{"garment_ids": ["g_fx_top", "g_fx_bottom", "g_fx_shoes"], "reason": "轻薄的纯色搭配，适合温暖无雨的通勤日。"}]},
+        "weather": {"apparent_temp_c": 26, "rain_probability": 0, "wind_kph": 5, "fetched_at": "2026-05-18T08:00:00+08:00"},
+        "profile": {
+          "explicit": {"liked_styles": ["minimal"], "avoid_tags": ["plaid"]},
+          "learned_weights": {}, "inspiration_image_urls": [], "version": 1
+        }
+      },
+      "expected": {"passed": true, "issues": []}
+    },
+    "B_reject": {
+      "input": {
+        "user_id": "u_fx_review",
+        "draft": {"outfits": [{"garment_ids": ["g_fx_top", "g_fx_bottom", "g_fx_missing"], "reason": "轻薄的纯色搭配，适合温暖无雨的通勤日。"}]},
+        "weather": {"apparent_temp_c": 26, "rain_probability": 0, "wind_kph": 5, "fetched_at": "2026-05-18T08:00:00+08:00"},
+        "profile": {
+          "explicit": {"liked_styles": ["minimal"], "avoid_tags": ["plaid"]},
+          "learned_weights": {}, "inspiration_image_urls": [], "version": 1
+        }
+      },
+      "expected": {
+        "passed": false,
+        "issues": [{"garment_id": "g_fx_missing", "reason": "当前用户的已确认衣橱中没有这件单品，请从该衣橱选择替代单品。"}]
+      }
+    }
+  }
+}
