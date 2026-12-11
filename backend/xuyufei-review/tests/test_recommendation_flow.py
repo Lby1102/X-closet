@@ -8,12 +8,26 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent / "tangruibin-recommendation"))
+LEGACY_RECOMMENDATION = ROOT.parent / "tangruibin-recommendation"
 
 import review
 from review.wardrobe import using_confirmed_wardrobe_loader
-from app.schemas import Garment, Profile, RecommendationDraft, RecommendationRequest, Weather
-from app.services import RecommendationService, WorkflowError
+
+# PR #4 独立分支保留旧目录；合入统一后端后推荐源码迁至 app.tangruibin。
+if (LEGACY_RECOMMENDATION / "app" / "schemas.py").exists():
+    sys.path.insert(0, str(LEGACY_RECOMMENDATION))
+    from app.schemas import Garment, Profile, RecommendationDraft, RecommendationRequest, Weather
+    from app.services import RecommendationService, WorkflowError
+else:
+    sys.path.insert(0, str(ROOT.parent))
+    from app.tangruibin.schemas import (
+        Garment,
+        Profile,
+        RecommendationDraft,
+        RecommendationRequest,
+        Weather,
+    )
+    from app.tangruibin.services import RecommendationService, WorkflowError
 
 FX = json.loads((ROOT / "docs/contracts/review-check/review-check.v1.json").read_text(encoding="utf-8"))
 A = FX["cases"]["A_pass"]["input"]
