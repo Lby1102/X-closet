@@ -19,7 +19,13 @@
 from __future__ import annotations
 
 import logging
+import struct
 import uuid
+import warnings
+import zlib
+from io import BytesIO
+
+from PIL import Image as PillowImage
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,6 +46,7 @@ __all__ = [
     "detect_media_type",
     "ensure_within_limit",
     "new_image_id",
+    "validate_image",
 ]
 
 logger = logging.getLogger(__name__)
@@ -62,6 +69,31 @@ def detect_media_type(data: bytes) -> str | None:
     if data.startswith(PNG_MAGIC):
         return "image/png"
     return None
+
+
+def validate_image(data: bytes, max_pixels: int) -> str:
+    """验证容器和实际像素数据；不信任扩展名或客户端 Content-Type。"""
+    media_type = detect_media_type(data)
+    if media_type is None:
+        raise InvalidImage("图片无法解码：仅支持 JPEG 或 PNG")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", PillowImage.DecompressionBombWarning)
+            # verify 检查结构/校验和，load 才会完整解码；两者需分别打开图片。
+            with PillowImage.open(BytesIO(data), formats=("JPEG", "PNG")) as image:
+                frames = getattr(image, "n_frames", 1)
+                if image.width * image.height * frames > max_pixels:
+                    raise InvalidImage(f"图片解码像素总数超过 {max_pixels}，请缩小图片后重试")
+                image.verify()
+            with PillowImage.open(BytesIO(data), formats=("JPEG", "PNG")) as image:
+                for frame in range(getattr(image, "n_frames", 1)):
+                    image.seek(frame)
+                    image.load()
+    except (PillowImage.DecompressionBombError, PillowImage.DecompressionBombWarning) as exc:
+        raise InvalidImage("图片尺寸过大，无法安全解码，请缩小图片后重试") from exc
+    except (OSError, SyntaxError, ValueError, EOFError, struct.error, zlib.error) as exc:
+        raise InvalidImage("图片无法完整解码：文件已损坏或内容不完整，请重新选择 JPEG/PNG") from exc
+    return media_type
 
 
 def new_image_id() -> str:
@@ -114,17 +146,14 @@ class ImageService:
                 f"单张图片上限 {self.max_bytes // (1024 * 1024)} MB，"
                 f"本次 {len(payload)} 字节"
             )
-        media_type = detect_media_type(payload)
-        if media_type is None:
-            raise InvalidImage("图片无法解码：仅支持 JPEG 或 PNG")
+        media_type = validate_image(payload, self.settings.max_image_pixels)
 
         image_id = new_image_id()
         storage_key = self.storage.save(
             user_id=user_id, image_id=image_id, data=payload, media_type=media_type
         )
-        image_url = self.storage.url_for(storage_key)
-
         try:
+            image_url = self.storage.url_for(storage_key)
             with self.db.session() as session:
                 session.add(
                     ImageRow(

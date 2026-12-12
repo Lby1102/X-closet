@@ -52,7 +52,8 @@ class Settings(BaseSettings):
     # ---- 图片上传 -------------------------------------------------------- #
     media_root: str = ""
     media_url_prefix: str = "/media"
-    max_image_bytes: int = 10 * 1024 * 1024  # 02：单张上限 10 MB
+    max_image_bytes: int = Field(default=10 * 1024 * 1024, gt=0)  # 02：单张上限 10 MB
+    max_image_pixels: int = Field(default=50_000_000, gt=0)  # 解码资源限制（含多帧）
 
     # ---- 鉴权 ------------------------------------------------------------ #
     # 02：课程演示用 X-User-Id 指定预置用户，缺失或未知返回 401。
