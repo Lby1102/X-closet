@@ -74,7 +74,16 @@ class RecommendationService:
             raise WorkflowError("NO_VALID_OUTFIT", "天气和明确禁忌过滤后，没有可用于搭配的单品。")
         if request.reference_image_id:
             try:
-                similar = await self.wardrobe.search(user_id, request.reference_image_id, limit=10)
+                search_with_warnings = getattr(self.wardrobe, "search_with_warnings", None)
+                if callable(search_with_warnings):
+                    similar, search_warnings = await search_with_warnings(
+                        user_id, request.reference_image_id, limit=10
+                    )
+                    warnings.extend(search_warnings or [])
+                else:
+                    similar = await self.wardrobe.search(
+                        user_id, request.reference_image_id, limit=10
+                    )
                 by_id = {item.garment_id: item for item in eligible}
                 ordered = [by_id[c.garment_id] for c in sorted(similar, key=lambda c: c.score, reverse=True)
                            if c.garment_id in by_id]
