@@ -521,13 +521,15 @@ class TestSearch(TrendsTestCase):
         service, _ = self.build(
             handler_for({}), sources=[], repository=BrokenRepository()
         )
-        cases, warnings = await service.search_with_warnings(
-            "commute", "spring", 3, user_id="u1"
-        )
+        with self.assertLogs("app.liuboyuan.trends", level="WARNING") as logs:
+            cases, warnings = await service.search_with_warnings(
+                "commute", "spring", 3, user_id="u1"
+            )
         self.assertEqual(cases, [])
-        self.assertEqual(len(warnings), 1)
-        self.assertIn("TREND_SEARCH_FAILED", warnings[0])
-        self.assertIn("db down", warnings[0])
+        self.assertEqual(
+            warnings, ["TREND_SEARCH_FAILED: 趋势暂不可用，本次推荐不使用趋势案例。"]
+        )
+        self.assertIn("db down", logs.output[0])
 
 
 # --------------------------------------------------------------------------- #

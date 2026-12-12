@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import html as html_lib
 import json
+import logging
 import os
 import re
 import uuid
@@ -64,6 +65,8 @@ __all__ = [
     "parse_page",
     "reload_trend_sources",
 ]
+
+logger = logging.getLogger(__name__)
 
 SCENES: tuple[str, ...] = ("commute", "casual", "business")
 SEASONS: tuple[str, ...] = ("spring", "summer", "autumn", "winter")
@@ -825,8 +828,9 @@ class TrendsService:
         """推荐编排用：趋势查询失败可带警告继续（03）。"""
         try:
             cases = await self.search(scene, season, limit, user_id=user_id)
-        except Exception as exc:
-            return [], [f"TREND_SEARCH_FAILED: {exc}"]
+        except Exception:
+            logger.warning("趋势查询失败，跳过趋势案例", exc_info=True)
+            return [], ["TREND_SEARCH_FAILED: 趋势暂不可用，本次推荐不使用趋势案例。"]
         return cases, []
 
     # ---- 初始案例人工导入（02：初始案例允许人工导入） --------------------- #
