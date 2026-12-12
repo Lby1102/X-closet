@@ -181,7 +181,10 @@ def _install_error_handlers(app: FastAPI) -> None:
             message="服务暂时无法完成请求",
             retryable=False,
         )
-        return JSONResponse(status_code=500, content=error_payload(error, rid))
+        return JSONResponse(
+            status_code=500, content=error_payload(error, rid),
+            headers={"X-Request-Id": rid},
+        )
 
 
 #: API 入口不启用进程内 Worker；``app.guozijun.worker`` 是独立 Worker 进程。

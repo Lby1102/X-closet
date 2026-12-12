@@ -1,0 +1,12 @@
+{
+  "media": {
+    "complete": true,
+    "width": 768,
+    "height": 768,
+    "url": "http://127.0.0.1:5176/media/u_demo/img_a28a71d81821.png"
+  },
+  "image_id": "img_4f1805112053",
+  "garment_id": "gar_c5e41f69c770",
+  "assertions": "media displayed; upload; no automatic confirmation; manual confirmation; refresh; error code and request_id",
+  "console_errors": []
+}

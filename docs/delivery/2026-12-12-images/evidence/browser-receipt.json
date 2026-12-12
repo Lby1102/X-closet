@@ -1,0 +1,216 @@
+{
+  "recorded_at": "2026-12-12T12:10:15.998Z",
+  "mode": "unified API + independent polling Worker; offline heuristic recognition (mock notice visible)",
+  "media": {
+    "complete": true,
+    "width": 768,
+    "height": 768,
+    "url": "http://127.0.0.1:5176/media/u_demo/img_a28a71d81821.png"
+  },
+  "browser_image": {
+    "image_id": "img_4f1805112053",
+    "image_url": "/media/u_demo/img_4f1805112053.png",
+    "media_type": "image/png",
+    "size_bytes": 7446
+  },
+  "confirmed_garment": {
+    "garment_id": "gar_c5e41f69c770",
+    "image_id": "img_4f1805112053",
+    "image_url": "/media/u_demo/img_4f1805112053.png",
+    "tags": {
+      "category": "top",
+      "color": "验收蓝",
+      "pattern": null,
+      "fit": null,
+      "warmth": null,
+      "style_tags": []
+    }
+  },
+  "not_confirmed_before_save": true,
+  "refresh_reads_same_garment": true,
+  "media_after_refresh": [
+    {
+      "complete": true,
+      "width": 150,
+      "url": "http://127.0.0.1:5176/hanger.svg"
+    },
+    {
+      "complete": true,
+      "width": 768,
+      "url": "http://127.0.0.1:5176/media/u_demo/img_4f1805112053.png"
+    }
+  ],
+  "error_text": "图片无法完整解码：文件已损坏或内容不完整，请重新选择 JPEG/PNG\nINVALID_IMAGE · req_dacf32945f3d4729",
+  "console_errors": [],
+  "responses": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:5176/api/v1/garments",
+      "status": 200,
+      "response": {
+        "data": {
+          "items": []
+        },
+        "request_id": "req_2a2097fc81d34444"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:5176/api/v1/images",
+      "status": 201,
+      "response": {
+        "data": {
+          "image_id": "img_4f1805112053",
+          "image_url": "/media/u_demo/img_4f1805112053.png",
+          "media_type": "image/png",
+          "size_bytes": 7446
+        },
+        "request_id": "req_e2b19fc060f24bbb"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:5176/api/v1/garments:analyze",
+      "status": 202,
+      "response": {
+        "data": {
+          "job_id": "job_0294634d86d4",
+          "type": "garment_analysis",
+          "status": "queued",
+          "stage": "queued",
+          "result": null,
+          "error": null,
+          "warnings": []
+        },
+        "request_id": "req_29d802dc9361489d"
+      },
+      "json": {
+        "image_id": "img_4f1805112053"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:5176/api/v1/jobs/job_0294634d86d4",
+      "status": 200,
+      "response": {
+        "data": {
+          "job_id": "job_0294634d86d4",
+          "type": "garment_analysis",
+          "status": "succeeded",
+          "stage": "finished",
+          "result": {
+            "image_id": "img_4f1805112053",
+            "tags": {
+              "category": "shoes",
+              "color": "white",
+              "pattern": "solid",
+              "fit": "oversized",
+              "warmth": "medium",
+              "style_tags": [
+                "sporty"
+              ]
+            }
+          },
+          "error": null,
+          "warnings": []
+        },
+        "request_id": "req_7c595777eb854122"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:5176/api/v1/garments",
+      "status": 201,
+      "response": {
+        "data": {
+          "garment_id": "gar_c5e41f69c770",
+          "image_id": "img_4f1805112053",
+          "image_url": "/media/u_demo/img_4f1805112053.png",
+          "tags": {
+            "category": "top",
+            "color": "验收蓝",
+            "pattern": null,
+            "fit": null,
+            "warmth": null,
+            "style_tags": []
+          }
+        },
+        "request_id": "req_36506df2ccda45d4"
+      },
+      "json": {
+        "image_id": "img_4f1805112053",
+        "tags": {
+          "category": "top",
+          "color": "验收蓝",
+          "pattern": null,
+          "fit": null,
+          "warmth": null,
+          "style_tags": []
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:5176/api/v1/garments",
+      "status": 200,
+      "response": {
+        "data": {
+          "items": [
+            {
+              "garment_id": "gar_c5e41f69c770",
+              "image_id": "img_4f1805112053",
+              "image_url": "/media/u_demo/img_4f1805112053.png",
+              "tags": {
+                "category": "top",
+                "color": "验收蓝",
+                "pattern": null,
+                "fit": null,
+                "warmth": null,
+                "style_tags": []
+              }
+            }
+          ]
+        },
+        "request_id": "req_fa00509ae2314c6c"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:5176/api/v1/garments",
+      "status": 200,
+      "response": {
+        "data": {
+          "items": [
+            {
+              "garment_id": "gar_c5e41f69c770",
+              "image_id": "img_4f1805112053",
+              "image_url": "/media/u_demo/img_4f1805112053.png",
+              "tags": {
+                "category": "top",
+                "color": "验收蓝",
+                "pattern": null,
+                "fit": null,
+                "warmth": null,
+                "style_tags": []
+              }
+            }
+          ]
+        },
+        "request_id": "req_dcf4e27a00a04894"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:5176/api/v1/images",
+      "status": 422,
+      "response": {
+        "error": {
+          "code": "INVALID_IMAGE",
+          "message": "图片无法完整解码：文件已损坏或内容不完整，请重新选择 JPEG/PNG",
+          "retryable": false
+        },
+        "request_id": "req_dacf32945f3d4729"
+      }
+    }
+  ]
+}

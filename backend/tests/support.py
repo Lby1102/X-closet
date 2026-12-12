@@ -10,14 +10,24 @@ import shutil
 import tempfile
 import time
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Iterator
 
+from PIL import Image as PillowImage
+
 from app.core.config import Settings
 
-#: 最小合法 JPEG / PNG（只校验文件头，02 只要求能解码到格式）
-JPEG = b"\xff\xd8\xff\xe0" + b"0" * 128 + b"\xff\xd9"
-PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 128
+def image_bytes(format: str, size: tuple[int, int] = (32, 24)) -> bytes:
+    """可完整解码的合成图片，避免用伪文件头掩盖上传契约问题。"""
+    stream = BytesIO()
+    with PillowImage.new("RGB", size, "white") as image:
+        image.save(stream, format=format)
+    return stream.getvalue()
+
+
+JPEG = image_bytes("JPEG")
+PNG = image_bytes("PNG")
 
 USER = "u_1"
 OTHER = "u_2"

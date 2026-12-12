@@ -1,0 +1,32 @@
+INFO:     Started server process [8016]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8012 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64542 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64542 - "GET /media/u_demo/img_a28a71d81821.png HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64542 - "GET /media/u_demo/img_35c0a10d1fd2.jpg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 413 Content Too Large
+INFO:     127.0.0.1:64542 - "POST /api/v1/images HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:64542 - "POST /api/v1/garments:analyze HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:64542 - "POST /api/v1/garments:analyze HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:64542 - "GET /api/v1/jobs/job_d26508a6e039 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64542 - "GET /api/v1/jobs/job_d26508a6e039 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64542 - "GET /api/v1/garments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64544 - "GET /media/u_demo/img_a28a71d81821.png HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61382 - "GET /media/u_demo/img_a28a71d81821.png HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61391 - "GET /api/v1/garments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61392 - "POST /api/v1/images HTTP/1.1" 201 Created
+INFO:     127.0.0.1:61393 - "POST /api/v1/garments:analyze HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:61395 - "GET /api/v1/jobs/job_0294634d86d4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61397 - "GET /api/v1/garments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61398 - "POST /api/v1/garments HTTP/1.1" 201 Created
+INFO:     127.0.0.1:61400 - "GET /api/v1/garments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61406 - "GET /api/v1/garments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61407 - "GET /media/u_demo/img_4f1805112053.png HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61409 - "POST /api/v1/images HTTP/1.1" 422 Unprocessable Content

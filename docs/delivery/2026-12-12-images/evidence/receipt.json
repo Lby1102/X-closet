@@ -1,0 +1,448 @@
+{
+  "recorded_at": "2026-12-12T20:08:35.856998+08:00",
+  "base_url": "http://127.0.0.1:8012",
+  "frontend_url": "http://127.0.0.1:5176",
+  "scope": "local HTTP / generated garment drawing / isolated test user; not a real-photo recognition or PostgreSQL review rerun",
+  "cases": [
+    {
+      "case": "health",
+      "request": {
+        "method": "GET",
+        "path": "/healthz"
+      },
+      "status": 200,
+      "request_id_header": "req_5afa0588626644d8",
+      "response": {
+        "status": "ok",
+        "version": "1.0.0",
+        "job_backend": "polling",
+        "handlers": {
+          "plan": "guozijun",
+          "garment_analysis": "liuboyuan",
+          "memory_update": "liuboyuan",
+          "inspiration_collection": "liuboyuan",
+          "recommendation": "tangruibin",
+          "tryon": "mock"
+        },
+        "assembly": {
+          "wardrobe": "WardrobeService",
+          "review": "ExternalReview",
+          "recommendation": "RecommendationService",
+          "memory": "MemoryService",
+          "trends": "TrendsService",
+          "closet": "ClosetSearchService"
+        },
+        "weather_fixtures": "hot"
+      }
+    },
+    {
+      "case": "png_success",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {
+          "X-User-Id": "u_demo"
+        },
+        "multipart": {
+          "field": "file",
+          "filename": "sample.png",
+          "content_type": "image/png",
+          "size_bytes": 7446,
+          "sha256": "537880d4100e1753a8cc692be19f3338fa6099549cf8dd499148719f48cf5d4d"
+        }
+      },
+      "status": 201,
+      "request_id_header": "req_16427f19f1254cff",
+      "response": {
+        "data": {
+          "image_id": "img_a28a71d81821",
+          "image_url": "/media/u_demo/img_a28a71d81821.png",
+          "media_type": "image/png",
+          "size_bytes": 7446
+        },
+        "request_id": "req_16427f19f1254cff"
+      }
+    },
+    {
+      "case": "jpeg_success",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {
+          "X-User-Id": "u_demo"
+        },
+        "multipart": {
+          "field": "file",
+          "filename": "sample.jpg",
+          "content_type": "image/jpeg",
+          "size_bytes": 26051,
+          "sha256": "41d827630ca072e2b3dcc618fca087ea98de8d768b954cc2517e32b1cd2f9185"
+        }
+      },
+      "status": 201,
+      "request_id_header": "req_2300e7b742d04c99",
+      "response": {
+        "data": {
+          "image_id": "img_35c0a10d1fd2",
+          "image_url": "/media/u_demo/img_35c0a10d1fd2.jpg",
+          "media_type": "image/jpeg",
+          "size_bytes": 26051
+        },
+        "request_id": "req_2300e7b742d04c99"
+      }
+    },
+    {
+      "case": "png_media",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8012/media/u_demo/img_a28a71d81821.png"
+      },
+      "status": 200,
+      "request_id_header": "req_f894ea8f42434c24",
+      "response": {
+        "content_type": "image/png",
+        "size_bytes": 7446,
+        "sha256": "537880d4100e1753a8cc692be19f3338fa6099549cf8dd499148719f48cf5d4d"
+      }
+    },
+    {
+      "case": "jpeg_media",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8012/media/u_demo/img_35c0a10d1fd2.jpg"
+      },
+      "status": 200,
+      "request_id_header": "req_d7fe6417bf5f4271",
+      "response": {
+        "content_type": "image/jpeg",
+        "size_bytes": 26051,
+        "sha256": "41d827630ca072e2b3dcc618fca087ea98de8d768b954cc2517e32b1cd2f9185"
+      }
+    },
+    {
+      "case": "forged_png",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {
+          "X-User-Id": "u_demo"
+        },
+        "multipart": {
+          "field": "file",
+          "filename": "fake.png",
+          "content_type": "image/png",
+          "size_bytes": 20,
+          "sha256": "8fb92bcf3ee5e1d34a59d451ab5920af4d8dc55c0b68130eebb7662696928214"
+        }
+      },
+      "status": 422,
+      "request_id_header": "req_fd1aa21562a94f1c",
+      "response": {
+        "error": {
+          "code": "INVALID_IMAGE",
+          "message": "图片无法完整解码：文件已损坏或内容不完整，请重新选择 JPEG/PNG",
+          "retryable": false
+        },
+        "request_id": "req_fd1aa21562a94f1c"
+      }
+    },
+    {
+      "case": "truncated_jpeg",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {
+          "X-User-Id": "u_demo"
+        },
+        "multipart": {
+          "field": "file",
+          "filename": "truncated.jpg",
+          "content_type": "image/jpeg",
+          "size_bytes": 26031,
+          "sha256": "22475af0201da64fe0692a44a9e50be12186ec9903ab52d3edd852909f955fec"
+        }
+      },
+      "status": 422,
+      "request_id_header": "req_7ba8289dc5c344e9",
+      "response": {
+        "error": {
+          "code": "INVALID_IMAGE",
+          "message": "图片无法完整解码：文件已损坏或内容不完整，请重新选择 JPEG/PNG",
+          "retryable": false
+        },
+        "request_id": "req_7ba8289dc5c344e9"
+      }
+    },
+    {
+      "case": "wrong_format",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {
+          "X-User-Id": "u_demo"
+        },
+        "multipart": {
+          "field": "file",
+          "filename": "fake.jpg",
+          "content_type": "image/jpeg",
+          "size_bytes": 8,
+          "sha256": "86edbaa24831badfa0a8b04bb410141e2ee4182b6d0014493fe262a7a331c20b"
+        }
+      },
+      "status": 422,
+      "request_id_header": "req_76790ca28fef44c5",
+      "response": {
+        "error": {
+          "code": "INVALID_IMAGE",
+          "message": "图片无法解码：仅支持 JPEG 或 PNG",
+          "retryable": false
+        },
+        "request_id": "req_76790ca28fef44c5"
+      }
+    },
+    {
+      "case": "empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {
+          "X-User-Id": "u_demo"
+        },
+        "multipart": {
+          "field": "file",
+          "filename": "empty.png",
+          "content_type": "image/png",
+          "size_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "status": 422,
+      "request_id_header": "req_398e23e9a92940a8",
+      "response": {
+        "error": {
+          "code": "INVALID_IMAGE",
+          "message": "图片内容为空，无法解码",
+          "retryable": false
+        },
+        "request_id": "req_398e23e9a92940a8"
+      }
+    },
+    {
+      "case": "too_large",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {
+          "X-User-Id": "u_demo"
+        },
+        "multipart": {
+          "field": "file",
+          "filename": "over-10mib.png",
+          "content_type": "image/png",
+          "size_bytes": 10485761,
+          "sha256": "28fc4424b1522b949f8ecd224c257474115b146a5ebb46ae6ec7064cfa3202ba"
+        }
+      },
+      "status": 413,
+      "request_id_header": "req_57dc7dc80f1d430e",
+      "response": {
+        "error": {
+          "code": "IMAGE_TOO_LARGE",
+          "message": "单张图片上限 10 MB，本次 10485761 字节",
+          "retryable": false
+        },
+        "request_id": "req_57dc7dc80f1d430e"
+      }
+    },
+    {
+      "case": "missing_user",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/images",
+        "headers": {},
+        "multipart": {
+          "field": "file",
+          "filename": "sample.png",
+          "content_type": "image/png",
+          "size_bytes": 7446,
+          "sha256": "537880d4100e1753a8cc692be19f3338fa6099549cf8dd499148719f48cf5d4d"
+        }
+      },
+      "status": 401,
+      "request_id_header": "req_db487794453d4e64",
+      "response": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "缺少 X-User-Id",
+          "retryable": false
+        },
+        "request_id": "req_db487794453d4e64"
+      }
+    },
+    {
+      "case": "cross_user_business_denied",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/garments:analyze",
+        "headers": {
+          "X-User-Id": "u_upload_other",
+          "Idempotency-Key": "upload-media-cross-user"
+        },
+        "json": {
+          "image_id": "img_a28a71d81821"
+        }
+      },
+      "status": 404,
+      "request_id_header": "req_c7933d9be9ee4bdd",
+      "response": {
+        "error": {
+          "code": "IMAGE_NOT_FOUND",
+          "message": "图片不存在：img_a28a71d81821",
+          "retryable": false
+        },
+        "request_id": "req_c7933d9be9ee4bdd"
+      }
+    },
+    {
+      "case": "analysis_submit",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/garments:analyze",
+        "headers": {
+          "X-User-Id": "u_demo",
+          "Idempotency-Key": "upload-media-analysis-img_a28a71d81821"
+        },
+        "json": {
+          "image_id": "img_a28a71d81821"
+        }
+      },
+      "status": 202,
+      "request_id_header": "req_d9707bdff20a4d5b",
+      "response": {
+        "data": {
+          "job_id": "job_d26508a6e039",
+          "type": "garment_analysis",
+          "status": "queued",
+          "stage": "queued",
+          "result": null,
+          "error": null,
+          "warnings": []
+        },
+        "request_id": "req_d9707bdff20a4d5b"
+      }
+    },
+    {
+      "case": "analysis_poll",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/jobs/job_d26508a6e039",
+        "headers": {
+          "X-User-Id": "u_demo"
+        }
+      },
+      "status": 200,
+      "request_id_header": "req_1558c0001911474b",
+      "response": {
+        "data": {
+          "job_id": "job_d26508a6e039",
+          "type": "garment_analysis",
+          "status": "queued",
+          "stage": "queued",
+          "result": null,
+          "error": null,
+          "warnings": []
+        },
+        "request_id": "req_1558c0001911474b"
+      }
+    },
+    {
+      "case": "analysis_poll",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/jobs/job_d26508a6e039",
+        "headers": {
+          "X-User-Id": "u_demo"
+        }
+      },
+      "status": 200,
+      "request_id_header": "req_ebbee17f6704455b",
+      "response": {
+        "data": {
+          "job_id": "job_d26508a6e039",
+          "type": "garment_analysis",
+          "status": "succeeded",
+          "stage": "finished",
+          "result": {
+            "image_id": "img_a28a71d81821",
+            "tags": {
+              "category": "shoes",
+              "color": "white",
+              "pattern": "solid",
+              "fit": "oversized",
+              "warmth": "medium",
+              "style_tags": [
+                "sporty"
+              ]
+            }
+          },
+          "error": null,
+          "warnings": []
+        },
+        "request_id": "req_ebbee17f6704455b"
+      }
+    },
+    {
+      "case": "no_implicit_confirmation",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/garments",
+        "headers": {
+          "X-User-Id": "u_demo"
+        }
+      },
+      "status": 200,
+      "request_id_header": "req_9d51c293901040b9",
+      "response": {
+        "data": {
+          "items": []
+        },
+        "request_id": "req_9d51c293901040b9"
+      }
+    },
+    {
+      "case": "frontend_media_proxy",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5176/media/u_demo/img_a28a71d81821.png"
+      },
+      "status": 200,
+      "request_id_header": "req_44b107ab35a1472e",
+      "response": {
+        "content_type": "image/png",
+        "size_bytes": 7446,
+        "sha256": "537880d4100e1753a8cc692be19f3338fa6099549cf8dd499148719f48cf5d4d"
+      }
+    }
+  ],
+  "primary_image": {
+    "image_id": "img_a28a71d81821",
+    "image_url": "/media/u_demo/img_a28a71d81821.png",
+    "media_type": "image/png",
+    "size_bytes": 7446,
+    "accessible_url": "http://127.0.0.1:8012/media/u_demo/img_a28a71d81821.png",
+    "sha256": "537880d4100e1753a8cc692be19f3338fa6099549cf8dd499148719f48cf5d4d",
+    "request_id": "req_16427f19f1254cff",
+    "frontend_accessible_url": "http://127.0.0.1:5176/media/u_demo/img_a28a71d81821.png"
+  },
+  "worker_storage_probe": {
+    "pid": 9284,
+    "image_id": "img_a28a71d81821",
+    "image_url": "/media/u_demo/img_a28a71d81821.png",
+    "storage_key": "u_demo/img_a28a71d81821.png",
+    "media_root": "C:\\Users\\xu\\.codex\\worktrees\\xuyufei-images-20261212\\X-closet\\backend\\runtime\\upload-acceptance\\media",
+    "size_bytes": 7446,
+    "sha256": "537880d4100e1753a8cc692be19f3338fa6099549cf8dd499148719f48cf5d4d",
+    "storage_class": "LocalDiskStorage"
+  },
+  "result": "passed"
+}
