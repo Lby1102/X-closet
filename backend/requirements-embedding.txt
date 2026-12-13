@@ -1,0 +1,7 @@
+# Optional local CLIP dependencies; install after requirements.txt.
+# python -m pip install -r requirements-embedding.txt
+# Select the appropriate CPU/CUDA torch wheel using the PyTorch installation guide.
+# Default hash mode does not require these dependencies.
+# Explicit clip mode fails on missing dependencies; it never falls back to hashes.
+torch>=2.6,<3
+transformers>=4.56,<5
