@@ -166,8 +166,18 @@ def _assemble_modules(
     try:
         from app.tangruibin import register as register_recommendation
 
-        if register_recommendation(services, stylist=stylist) is not None:
+        recommendation_service = register_recommendation(services, stylist=stylist)
+        if recommendation_service is not None:
             services.handlers["recommendation"] = "tangruibin"
+            from app.guozijun.ports import ReviewPortAdapter
+            from app.tangruibin.integrations import PlanningRecommendationStylist
+
+            services.planning.stylist = PlanningRecommendationStylist(recommendation_service)
+            services.planning.reviewer = ReviewPortAdapter(
+                recommendation_service.review.check,
+                profile_provider=recommendation_service.profile.get,
+            )
+            logger.info("多日规划已接入唐睿彬的 stylist 与共享复核端口")
     except Exception as exc:  # pragma: no cover - 推荐模块缺失/接口漂移
         logger.warning("推荐模块装配失败，继续使用占位实现：%s", exc)
 
