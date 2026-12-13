@@ -1,0 +1,5 @@
+2026-12-12 20:08:13,448 INFO app.api.legacy_bridge 已用 SQL 存储装配刘博远模块（衣橱/偏好/画像/反馈/喜好图）
+2026-12-12 20:08:13,448 INFO app.api.legacy_bridge 已把刘博远模块接到任务框架：garment_analysis, inspiration_collection, memory_update
+2026-12-12 20:08:13,457 INFO app.guozijun.bootstrap 复核端口：徐宇飞的 review.check（PR #4）
+2026-12-12 20:08:13,465 INFO app.tangruibin 已装配唐睿彬的推荐编排（recommendation handler）
+Worker 常驻启动（Ctrl+C 退出）

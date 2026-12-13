@@ -8,6 +8,13 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.models import ImageRow
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -110,6 +117,121 @@ class UploadTests(unittest.TestCase):
 
     def test_image_id_is_unique_across_uploads(self):
         self.assertNotEqual(new_image_id(), new_image_id())
+
+
+class DecodingAndPersistenceTests(unittest.TestCase):
+    def assert_no_image_saved(self, app):
+        services = app.state.services
+        with services.db.session() as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(ImageRow)), 0)
+        root = app.state.settings.resolved_media_root
+        self.assertEqual([p for p in root.rglob("*") if p.is_file()], [])
+
+    def assert_error(self, response, status, code):
+        self.assertEqual(response.status_code, status, response.text)
+        body = response.json()
+        self.assertEqual(body["error"]["code"], code)
+        self.assertTrue(body["request_id"])
+        self.assertEqual(body["request_id"], response.headers.get("X-Request-Id"))
+
+    def test_forged_truncated_and_unsupported_images_leave_no_file_or_row(self):
+        corrupted_png = bytearray(support.PNG)
+        corrupted_png[29] ^= 1  # IHDR CRC 不再匹配
+        invalid = {
+            "fake.jpg": b"\xff\xd8\xffnot-a-jpeg",
+            "fake.png": b"\x89PNG\r\n\x1a\nnot-a-png",
+            "truncated.jpg": support.JPEG[:-2],
+            "truncated.png": support.PNG[:40],
+            "corrupt.png": bytes(corrupted_png),
+            "unsupported.gif": support.image_bytes("GIF"),
+        }
+        with support.app_client() as (client, app):
+            for name, payload in invalid.items():
+                with self.subTest(name=name):
+                    self.assert_error(support.upload(client, payload, name=name), 422, "INVALID_IMAGE")
+                    self.assert_no_image_saved(app)
+
+    def test_invalid_pixels_with_valid_png_checksum_are_rejected(self):
+        import struct
+        import zlib
+
+        payload = bytearray(support.PNG)
+        offset = payload.index(b"IDAT")
+        length = struct.unpack(">I", payload[offset - 4:offset])[0]
+        payload[offset + 4:offset + 4 + length] = b"x" * length
+        payload[offset + 4 + length:offset + 8 + length] = struct.pack(">I", zlib.crc32(payload[offset:offset + 4 + length]))
+        with support.app_client() as (client, app):
+            self.assert_error(support.upload(client, bytes(payload)), 422, "INVALID_IMAGE")
+            self.assert_no_image_saved(app)
+
+    def test_decoded_type_overrides_misleading_filename_and_mime(self):
+        with support.app_client() as (client, _):
+            response = client.post(
+                "/api/v1/images", headers=support.headers(),
+                files={"file": ("incorrect.jpg", support.PNG, "text/plain")},
+            )
+            self.assertEqual(response.status_code, 201, response.text)
+            image = response.json()["data"]
+            self.assertEqual(image["media_type"], "image/png")
+            served = client.get(image["image_url"])
+            self.assertEqual(served.headers["content-type"], "image/png")
+            self.assertEqual(served.content, support.PNG)
+
+    def test_byte_limit_is_inclusive(self):
+        with support.app_client(max_image_bytes=len(support.PNG)) as (client, _):
+            self.assertEqual(support.upload(client, support.PNG).status_code, 201)
+            self.assert_error(support.upload(client, support.PNG + b"x"), 413, "IMAGE_TOO_LARGE")
+
+    def test_large_decoded_image_is_rejected_before_storage(self):
+        with support.app_client(max_image_pixels=1024) as (client, app):
+            self.assert_error(support.upload(client, support.image_bytes("PNG", (33, 33))), 422, "INVALID_IMAGE")
+            self.assert_no_image_saved(app)
+
+    def test_corrupt_later_png_frame_is_also_rejected(self):
+        from io import BytesIO
+        from PIL import Image
+
+        stream = BytesIO()
+        with Image.new("RGB", (8, 8), "red") as first, Image.new("RGB", (8, 8), "blue") as second:
+            first.save(stream, format="PNG", save_all=True, append_images=[second], duration=100)
+        payload = stream.getvalue()
+        with support.app_client() as (client, _):
+            self.assertEqual(support.upload(client, payload).status_code, 201)
+        with support.app_client() as (client, app):
+            self.assert_error(support.upload(client, payload[:payload.index(b"fdAT") + 8]), 422, "INVALID_IMAGE")
+            self.assert_no_image_saved(app)
+
+    def test_multipage_pixel_budget_is_cumulative(self):
+        from io import BytesIO
+        from PIL import Image
+
+        stream = BytesIO()
+        with Image.new("RGB", (8, 8), "red") as first, Image.new("RGB", (8, 8), "blue") as second:
+            first.save(stream, format="PNG", save_all=True, append_images=[second], duration=100)
+        with support.app_client(max_image_pixels=100) as (client, app):
+            self.assert_error(support.upload(client, stream.getvalue()), 422, "INVALID_IMAGE")
+            self.assert_no_image_saved(app)
+
+    def test_write_failure_cleans_partial_file_and_returns_request_id(self):
+        with support.app_client() as (_, app):
+            with TestClient(app, raise_server_exceptions=False) as client:
+                with patch("app.guozijun.storage.os.replace", side_effect=OSError("test disk failure")):
+                    self.assert_error(support.upload(client), 500, "TASK_FAILED")
+                self.assert_no_image_saved(app)
+
+    def test_sql_failure_cleans_saved_file_and_returns_request_id(self):
+        with support.app_client() as (_, app):
+            with TestClient(app, raise_server_exceptions=False) as client:
+                with patch.object(Session, "commit", side_effect=RuntimeError("test SQL commit failure")):
+                    self.assert_error(support.upload(client), 500, "TASK_FAILED")
+                self.assert_no_image_saved(app)
+
+    def test_url_failure_also_cleans_saved_file(self):
+        with support.app_client() as (_, app):
+            with TestClient(app, raise_server_exceptions=False) as client:
+                with patch.object(app.state.services.images.storage, "url_for", side_effect=ValueError("test URL failure")):
+                    self.assert_error(support.upload(client), 500, "TASK_FAILED")
+                self.assert_no_image_saved(app)
 
 
 class EarlyLimitTests(unittest.TestCase):

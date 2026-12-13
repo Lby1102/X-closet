@@ -16,3 +16,6 @@ redis>=5.0
 # PostgreSQL 驱动（生产）；本地开发默认 SQLite
 psycopg2-binary>=2.9
 pgvector>=0.3,<1
+
+# 上传图片的容器校验与完整像素解码
+Pillow>=12.1.1,<14

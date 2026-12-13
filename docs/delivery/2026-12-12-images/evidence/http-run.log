@@ -1,0 +1,10 @@
+{
+  "image_id": "img_a28a71d81821",
+  "image_url": "/media/u_demo/img_a28a71d81821.png",
+  "media_type": "image/png",
+  "size_bytes": 7446,
+  "accessible_url": "http://127.0.0.1:8012/media/u_demo/img_a28a71d81821.png",
+  "sha256": "537880d4100e1753a8cc692be19f3338fa6099549cf8dd499148719f48cf5d4d",
+  "request_id": "req_16427f19f1254cff",
+  "frontend_accessible_url": "http://127.0.0.1:5176/media/u_demo/img_a28a71d81821.png"
+}

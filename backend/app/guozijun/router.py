@@ -39,8 +39,10 @@ async def upload_image(
 ) -> dict[str, Any]:
     """02：JPEG / PNG，≤ 10 MB；超限 413，无法解码 422。"""
     # 先按声明长度挡掉超大文件，避免把 10 MB 以上读进内存
-    ensure_within_limit(getattr(file, "size", None), request.app.state.settings.max_image_bytes)
-    data = await file.read()
+    max_bytes = request.app.state.settings.max_image_bytes
+    ensure_within_limit(getattr(file, "size", None), max_bytes)
+    # 即使 size 不可用，也只读取上限 + 1 字节，再按实际长度拒绝。
+    data = await file.read(max_bytes + 1)
     image = await get_images(request).add(
         user_id, data, content_type=file.content_type
     )

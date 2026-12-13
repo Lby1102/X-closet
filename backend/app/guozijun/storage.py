@@ -9,7 +9,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Protocol
 
@@ -56,7 +58,14 @@ class LocalDiskStorage:
         key = f"{safe_segment(user_id)}/{safe_segment(image_id)}.{ext}"
         path = self._resolve(key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        # 完整写入后才替换目标，写盘失败不会留半张可访问的图片。
+        fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+            os.replace(temporary, path)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
         return key
 
     # ---- 读 -------------------------------------------------------------- #
