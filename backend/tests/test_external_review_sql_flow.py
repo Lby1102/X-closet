@@ -23,7 +23,7 @@ from app.db import repositories as repo
 from app.db.models import ImageRow, OutfitRow, RecommendationRow
 from app.guozijun.bootstrap import build_services
 from app.integration.xuyufei_review import ExternalReview
-from app.shared.models import RecommendationDraft
+from app.shared.models import Candidate, RecommendationDraft
 
 import support
 
@@ -47,6 +47,8 @@ class ScriptedStylist:
         self.calls.append({
             "user_id": context["user_id"],
             "wardrobe_ids": ids.copy(),
+            "profile_version": context["profile"].version,
+            "trend_count": len(context["trends"]),
             "previous_issues": deepcopy(previous_issues),
         })
         if len(self.calls) <= self.reject_rounds:
@@ -197,6 +199,69 @@ def test_four_argument_review_uses_confirmed_sql_wardrobe(sql_app):
         "other_user_confirmed_garment_id": foreign,
         "unconfirmed_image_excluded": True, "cross_user_http_statuses": cross_user_http,
     })
+
+
+def test_recommendation_preserves_partial_candidate_search_warnings(sql_app, monkeypatch):
+    client, services, stylist, ids, _foreign, reference_image_id = sql_app
+    observed = {}
+
+    async def search_with_partial_warning(user_id, image_id, limit=10):
+        observed.update(user_id=user_id, image_id=image_id, limit=limit)
+        return [Candidate(garment_id=ids[0], image_url="/media/example.png", score=0.9)], [
+            "VECTOR_PARTIAL: garment vectors missing"
+        ]
+
+    monkeypatch.setattr(services.closet, "search_with_warnings", search_with_partial_warning)
+    payload = {**REQUEST, "reference_image_id": reference_image_id}
+    response = support.submit(client, "/api/v1/recommendations", payload, key="partial-candidate")
+    assert response.status_code == 202, response.text
+    job = support.wait_job(client, response.json()["data"]["job_id"])
+
+    assert observed == {"user_id": USER, "image_id": reference_image_id, "limit": 10}
+    assert job["status"] == "succeeded", job
+    assert "VECTOR_PARTIAL: garment vectors missing" in job["result"]["warnings"]
+    assert stylist.calls[0]["wardrobe_ids"] == sorted(ids)
+
+
+def test_next_recommendation_reads_profile_after_memory_job(sql_app):
+    client, services, stylist, _ids, _foreign, _reference_image_id = sql_app
+    first = support.submit(client, "/api/v1/recommendations", REQUEST, key="before-feedback")
+    assert first.status_code == 202, first.text
+    first_job = support.wait_job(client, first.json()["data"]["job_id"])
+    assert first_job["status"] == "succeeded", first_job
+
+    outfit_id = first_job["result"]["outfits"][0]["outfit_id"]
+    feedback = client.post(
+        "/api/v1/feedback",
+        headers={**support.headers(), "Idempotency-Key": "feedback-profile-refresh"},
+        json={"outfit_id": outfit_id, "action": "like"},
+    )
+    assert feedback.status_code == 201, feedback.text
+    memory_job = support.wait_job(client, feedback.json()["data"]["memory_job_id"])
+    assert memory_job["status"] == "succeeded", memory_job
+    updated_version = memory_job["result"]["profile_version"]
+
+    second = support.submit(client, "/api/v1/recommendations", REQUEST, key="after-feedback")
+    assert second.status_code == 202, second.text
+    second_job = support.wait_job(client, second.json()["data"]["job_id"])
+    assert second_job["status"] == "succeeded", second_job
+    assert stylist.calls[-1]["profile_version"] == updated_version
+
+
+def test_trend_failure_degrades_to_wardrobe_recommendation(sql_app, monkeypatch):
+    client, services, stylist, _ids, _foreign, _reference_image_id = sql_app
+
+    async def fail_search(*_args, **_kwargs):
+        raise RuntimeError("simulated trend outage")
+
+    monkeypatch.setattr(services.trends, "search_with_warnings", fail_search)
+    response = support.submit(client, "/api/v1/recommendations", REQUEST, key="trend-degraded")
+    assert response.status_code == 202, response.text
+    job = support.wait_job(client, response.json()["data"]["job_id"])
+
+    assert job["status"] == "succeeded", job
+    assert stylist.calls[0]["trend_count"] == 0
+    assert any(warning.startswith("TREND_UNAVAILABLE") for warning in job["result"]["warnings"])
 
 
 def run_job(sql_app, reject_rounds, name):

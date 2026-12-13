@@ -15,6 +15,9 @@ class WeatherPort(Protocol):
 class WardrobePort(Protocol):
     async def list_confirmed(self, user_id: str) -> list[Garment]: ...
     async def search(self, user_id: str, image_id: str, limit: int = 10) -> list[Candidate]: ...
+    async def search_with_warnings(
+        self, user_id: str, image_id: str, limit: int = 10
+    ) -> tuple[list[Candidate], list[str]]: ...
 
 
 class ProfilePort(Protocol):
@@ -88,6 +91,11 @@ class DemoWardrobe:
         items = self.fixture_items if user_id == "u_fx_review" else self.items
         return [Candidate(garment_id=g.garment_id, image_url=g.image_url, score=0.9 - i * 0.05)
                 for i, g in enumerate(items[:limit])]
+
+    async def search_with_warnings(
+        self, user_id: str, image_id: str, limit: int = 10
+    ) -> tuple[list[Candidate], list[str]]:
+        return await self.search(user_id, image_id, limit), []
 
 
 class DemoProfile:
@@ -214,6 +222,18 @@ class WardrobeServiceAdapter:
     async def search(self, user_id: str, image_id: str, limit: int = 10) -> list[Candidate]:
         items = await self.closet.search(user_id, image_id, limit=limit)
         return [Candidate.model_validate(item.model_dump()) for item in items]
+
+    async def search_with_warnings(
+        self, user_id: str, image_id: str, limit: int = 10
+    ) -> tuple[list[Candidate], list[str]]:
+        """Preserve partial-search warnings from the shared closet service."""
+        search_with_warnings = getattr(self.closet, "search_with_warnings", None)
+        if not callable(search_with_warnings):
+            return await self.search(user_id, image_id, limit), []
+
+        items, warnings = await search_with_warnings(user_id, image_id, limit=limit)
+        candidates = [Candidate.model_validate(item.model_dump()) for item in items]
+        return candidates, list(warnings or [])
 
 
 class MemoryProfileAdapter:
