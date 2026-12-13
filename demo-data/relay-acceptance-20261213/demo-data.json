@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "source_run_id": "f04218163c024be08d3fa10231c520fa",
+  "demo_user": "u_demo",
+  "models": {
+    "text": "gpt-6.2-sol",
+    "vision": "gpt-6.2-sol",
+    "image_edit": "gpt-image-2"
+  },
+  "weather_fixture": "hot",
+  "images": [
+    {
+      "file": "images/bottom-1.png",
+      "role": "synthetic_garment",
+      "sha256": "d9cae7cd1f5f7c89fe740b7f202e9d56a0fabccb0d57d9c0e6002e1f9805872a",
+      "size_bytes": 7037,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "images/bottom-2.png",
+      "role": "synthetic_garment",
+      "sha256": "54532a9691433f7731263968cf4c8057109d45c43dc6039fdd2864f6220b0074",
+      "size_bytes": 7075,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "images/shoes-3.png",
+      "role": "synthetic_garment",
+      "sha256": "1851f163dd9230b8369d281ba26cf551cf91fbe33e588a407f86d2216c982bfd",
+      "size_bytes": 8273,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "images/shoes-4.png",
+      "role": "synthetic_garment",
+      "sha256": "10eaae616ead01568d2c66c0445a7de6908fe9bd32cc0df216fa1acbb6515432",
+      "size_bytes": 8278,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "images/top-5.png",
+      "role": "synthetic_garment",
+      "sha256": "e35b5d41edd86b8bde8578d939d6f199eb931ead09e1f24b13d3ccac862fd565",
+      "size_bytes": 8274,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "images/top-6.png",
+      "role": "synthetic_garment",
+      "sha256": "27bdb810cb6420925a1c4a3eb21587f77d88b73ef09593b78ee92b8665a0bfd1",
+      "size_bytes": 8205,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "images/tryon-result.png",
+      "role": "generated_tryon_result",
+      "sha256": "675e87b5f1c4d6c47bd98562dcb114a75c846e44526a868d25abbd0fb5137bbd",
+      "size_bytes": 1984276,
+      "width": 1024,
+      "height": 1536
+    },
+    {
+      "file": "images/person.png",
+      "role": "generated_fictional_person",
+      "sha256": "4e67f8a7e0151aa44ebeab3466c7b0280e35de8fa412e000cc59827562e821dc",
+      "size_bytes": 2006487,
+      "width": 1024,
+      "height": 1536
+    }
+  ],
+  "garments": [
+    {
+      "garment_id": "gar_4e847255768b",
+      "image_id": "img_0b0db9a3c986",
+      "image_file": "images/bottom-1.png",
+      "tags": {
+        "category": "bottom",
+        "color": "navy",
+        "pattern": "solid",
+        "fit": "regular",
+        "warmth": "light",
+        "style_tags": [
+          "minimal",
+          "delivery-bba1bb4653f6460ca91bf01d"
+        ]
+      }
+    },
+    {
+      "garment_id": "gar_5c619ed25ff6",
+      "image_id": "img_bdcfa0fbbc43",
+      "image_file": "images/bottom-2.png",
+      "tags": {
+        "category": "bottom",
+        "color": "navy",
+        "pattern": "solid",
+        "fit": "regular",
+        "warmth": "light",
+        "style_tags": [
+          "minimal",
+          "delivery-f04218163c024be08d3fa102"
+        ]
+      }
+    },
+    {
+      "garment_id": "gar_043121529b0d",
+      "image_id": "img_8287a6329045",
+      "image_file": "images/shoes-3.png",
+      "tags": {
+        "category": "shoes",
+        "color": "gray",
+        "pattern": "solid",
+        "fit": "regular",
+        "warmth": "light",
+        "style_tags": [
+          "minimal",
+          "delivery-bba1bb4653f6460ca91bf01d"
+        ]
+      }
+    },
+    {
+      "garment_id": "gar_bbbac14fe756",
+      "image_id": "img_5001a25f19e6",
+      "image_file": "images/shoes-4.png",
+      "tags": {
+        "category": "shoes",
+        "color": "gray",
+        "pattern": "solid",
+        "fit": "regular",
+        "warmth": "light",
+        "style_tags": [
+          "minimal",
+          "delivery-f04218163c024be08d3fa102"
+        ]
+      }
+    },
+    {
+      "garment_id": "gar_053adb09cf29",
+      "image_id": "img_efbc72b4c5de",
+      "image_file": "images/top-5.png",
+      "tags": {
+        "category": "top",
+        "color": "beige",
+        "pattern": "solid",
+        "fit": "regular",
+        "warmth": "light",
+        "style_tags": [
+          "minimal",
+          "delivery-f04218163c024be08d3fa102"
+        ]
+      }
+    },
+    {
+      "garment_id": "gar_0b7e7ef67933",
+      "image_id": "img_5a4d28d3131c",
+      "image_file": "images/top-6.png",
+      "tags": {
+        "category": "top",
+        "color": "beige",
+        "pattern": "solid",
+        "fit": "regular",
+        "warmth": "light",
+        "style_tags": [
+          "minimal",
+          "delivery-bba1bb4653f6460ca91bf01d"
+        ]
+      }
+    }
+  ],
+  "person_image_file": "images/person.png",
+  "recommendation": {
+    "recommendation_id": "rec_6c33e0814f35",
+    "outfits": [
+      {
+        "outfit_id": "outfit_1e626817f1de",
+        "garment_ids": [
+          "gar_053adb09cf29",
+          "gar_5c619ed25ff6",
+          "gar_bbbac14fe756"
+        ],
+        "reason": "三件均带指定 delivery-f04218163c024be08d3fa102 标签，符合优先偏好且均避开禁忌标签。米色上装、藏蓝下装与灰鞋呈现简约通勤配色，轻薄单品适配体感36°C、无雨的天气。"
+      }
+    ]
+  },
+  "plan": {
+    "plan_id": "plan_3fccc3d79ddf",
+    "days": [
+      {
+        "date": "2026-12-13",
+        "outfit": {
+          "outfit_id": "outfit_3fccc3d79ddf_0",
+          "garment_ids": [
+            "gar_0b7e7ef67933",
+            "gar_4e847255768b",
+            "gar_043121529b0d"
+          ],
+          "reason": "上海体感36°C且无雨，浅米色轻薄上衣搭配藏蓝长裤和灰色休闲鞋，简约清爽，适合通勤。"
+        }
+      },
+      {
+        "date": "2026-12-14",
+        "outfit": {
+          "outfit_id": "outfit_3fccc3d79ddf_1",
+          "garment_ids": [
+            "gar_0b7e7ef67933",
+            "gar_4e847255768b",
+            "gar_043121529b0d"
+          ],
+          "reason": "米色上衣、藏蓝下装配灰鞋，适合休闲出行，贴合你偏好的极简风格。轻薄单层搭配适应体感36°C的炎热天气，所选单品均避开禁忌标签。"
+        }
+      },
+      {
+        "date": "2026-12-15",
+        "outfit": {
+          "outfit_id": "outfit_3fccc3d79ddf_2",
+          "garment_ids": [
+            "gar_0b7e7ef67933",
+            "gar_4e847255768b",
+            "gar_043121529b0d"
+          ],
+          "reason": "米色简约上衣搭配藏蓝色长裤，配灰色鞋子，整体干净利落，适合商务场景；轻薄材质和36℃高温相适配。"
+        }
+      }
+    ],
+    "packing_garment_ids": [
+      "gar_0b7e7ef67933",
+      "gar_4e847255768b",
+      "gar_043121529b0d"
+    ]
+  },
+  "tryon": {
+    "tryon_id": "tryon_c6ff216327e8",
+    "image_id": "img_5d31fb6c66d1",
+    "image_url": "images/tryon-result.png"
+  },
+  "profile_versions": [
+    5,
+    6
+  ],
+  "checks": [
+    {
+      "check": "health_and_polling_backend",
+      "status": "passed"
+    },
+    {
+      "check": "synthetic_upload_analysis_confirmation",
+      "status": "passed"
+    },
+    {
+      "check": "preferences_merge_and_readback",
+      "status": "passed"
+    },
+    {
+      "check": "inspiration_saved_and_listed",
+      "status": "passed"
+    },
+    {
+      "check": "recommendation_saved_and_confirmed_items",
+      "status": "passed"
+    },
+    {
+      "check": "feedback_memory_newer_profile_version",
+      "status": "passed"
+    },
+    {
+      "check": "three_day_plan",
+      "status": "passed",
+      "day_count": 3,
+      "packing_count": 3,
+      "max_items": 5
+    },
+    {
+      "check": "assistant_recommend_route",
+      "status": "passed"
+    },
+    {
+      "check": "real_tryon_saved_result",
+      "status": "passed",
+      "image": {
+        "size_bytes": 1984276,
+        "sha256": "675e87b5f1c4d6c47bd98562dcb114a75c846e44526a868d25abbd0fb5137bbd",
+        "width": 1024,
+        "height": 1536
+      }
+    },
+    {
+      "check": "existing_and_created_wardrobe_preserved",
+      "status": "passed"
+    }
+  ],
+  "jobs": [
+    {
+      "type": "garment_analysis",
+      "status": "succeeded"
+    },
+    {
+      "type": "garment_analysis",
+      "status": "succeeded"
+    },
+    {
+      "type": "garment_analysis",
+      "status": "succeeded"
+    },
+    {
+      "type": "recommendation",
+      "status": "succeeded"
+    },
+    {
+      "type": "memory_update",
+      "status": "succeeded"
+    },
+    {
+      "type": "memory_update",
+      "status": "succeeded"
+    },
+    {
+      "type": "plan",
+      "status": "succeeded"
+    },
+    {
+      "type": "tryon",
+      "status": "succeeded"
+    }
+  ]
+}
