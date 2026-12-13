@@ -62,7 +62,9 @@ scripts/local.ps1 start --real --clip --weather hot
 
 2026-12-13 按项目所有者指定的自有中转站模型接入。文本和视觉使用 `gpt-6.2-sol`，图像编辑使用 `gpt-image-2`。对应模型名保存在本机私有配置中。上述命令使用固定高温天气，`--weather live` 使用实时天气。
 
-脚本读取 `backend/.env`；若存在本机私有中转配置，也读取 `backend/runtime/delivery-private/relay.env`。该文件不得提交，脚本不会打印其中的密钥。真实模式要求文本和视觉网关配置完整，并强制真实推荐、上下文、趋势抽取和视觉复核。试穿 provider 的选择为：
+脚本读取 `backend/.env`；若存在本机私有中转配置，也读取 `backend/runtime/delivery-private/relay.env`。共享配置模板 [backend/.env.relay.example](../backend/.env.relay.example) 已保存中转站基址、模型名及超时，API key 使用 `YOUR_BOYUAN_RELAY_API_KEY` 占位符。复制为 `backend/.env` 并填入获授权的 key 后即可使用。`.env`、`*.env` 和 `backend/runtime/` 由 `.gitignore` 排除。
+
+真实模式要求文本和视觉网关配置完整，并强制真实推荐、上下文、趋势抽取和视觉复核。试穿 provider 支持以下配置。
 
 - `XCLOSET_TRYON_PROVIDER=relay` 且配置 `XCLOSET_IMAGE_EDIT_MODEL`：使用已接入的图像编辑中转站。
 - `XCLOSET_TRYON_PROVIDER=fashn`：还必须配置 `XCLOSET_TRYON_API_KEY`。
@@ -135,3 +137,5 @@ python scripts/acceptance_delivery.py --timeout 900 --real-tryon
 本轮使用 `hot` 固定天气和真实本地 CLIP，实时天气未在本轮验证。真实趋势抽取单独使用合成页面内容验证，未运行外部网站采集。实际交付数据库的 CLIP 语义检索与用户隔离专项另有 6 项通过。所有本轮验收新增数据保留在本机。
 
 完整回执位于 `backend/runtime/delivery-acceptance/f04218163c024be08d3fa10231c520fa.json`，模型专项回执位于 `backend/runtime/delivery-private/model-choice-receipt.json`。这些运行时文件均被 Git 忽略。
+
+可共享的8张合成图片、衣物标签、推荐结果、三日规划及10项验收摘要保存在 [真实模型验收素材](../demo-data/relay-acceptance-20261213/README.md)，随代码提交。数据中的图片引用使用相对路径，原验收 ID 可用于核对记录，在其他数据库上传图片后使用新生成的 ID。
