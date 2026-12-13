@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     media_root: str = ""
     media_url_prefix: str = "/media"
     max_image_bytes: int = Field(default=10 * 1024 * 1024, gt=0)  # 02：单张上限 10 MB
+    image_decode_concurrency: int = Field(default=2, ge=1, le=8)
     max_image_pixels: int = Field(default=50_000_000, gt=0)  # 解码资源限制（含多帧）
 
     # ---- 鉴权 ------------------------------------------------------------ #
@@ -110,7 +111,7 @@ class Settings(BaseSettings):
     review_scenario_stylist: bool = False
 
     # ---- 嵌入向量配置 ---------------------------------------------------- #
-    # hash = 感知哈希（离线，快速，适合演示）
+    # hash = SHA-256 确定性测试向量（离线）
     # clip = CLIP 语义向量（需要模型文件，更准确）
     embedding_provider: str = "hash"
     # CLIP 模型固定为 openai/clip-vit-base-patch32
@@ -119,6 +120,21 @@ class Settings(BaseSettings):
     embedding_dimension: int = 512
     # cpu = CPU 推理；cuda = GPU 推理（需要 CUDA 环境）
     embedding_device: str = "cpu"
+
+    # Explicit real-service selection; missing configuration fails startup.
+    recommendation_backend: str = "rule"
+    context_backend: str = "rule"
+    trend_search_backend: str = "filter"
+    trend_extraction_backend: str = "rule"
+    visual_review_enabled: bool = False
+    image_edit_model: str = ""
+    tryon_provider: str = "mock"
+    tryon_base_url: str = "https://api.fashn.ai/v1"
+    tryon_api_key: SecretStr = SecretStr("")
+    tryon_model: str = "tryon-v1.6"
+    tryon_timeout: float = Field(default=240.0, gt=0, le=280)
+    tryon_poll_interval: float = Field(default=2.0, gt=0, le=20)
+    tryon_result_hosts: str = "cdn.fashn.ai"
 
     extra: dict = Field(default_factory=dict)
 
@@ -214,6 +230,40 @@ class Settings(BaseSettings):
             valid = False
         if not valid:
             raise ValueError("XCLOSET_VISION_BASE_URL 必须是无认证信息、查询参数或片段的 HTTP(S) 地址")
+        return self
+
+    @field_validator("recommendation_backend", "context_backend", "trend_extraction_backend")
+    @classmethod
+    def _check_model_backend(cls, value: str) -> str:
+        if value not in {"rule", "model"}:
+            raise ValueError("Backend must be rule or model")
+        return value
+
+    @field_validator("trend_search_backend")
+    @classmethod
+    def _check_trend_search_backend(cls, value: str) -> str:
+        if value not in {"filter", "clip"}:
+            raise ValueError("Trend search must be filter or clip")
+        return value
+
+    @field_validator("tryon_provider")
+    @classmethod
+    def _check_tryon_provider(cls, value: str) -> str:
+        if value not in {"mock", "fashn", "relay"}:
+            raise ValueError("Try-on provider must be mock, fashn or relay")
+        return value
+
+    @model_validator(mode="after")
+    def _check_real_services(self) -> Settings:
+        uses_vision = self.recommendation_backend == "model" or self.visual_review_enabled or self.tryon_provider in {"fashn", "relay"}
+        if uses_vision and not self.vision_enabled:
+            raise ValueError("Selected service requires XCLOSET_VISION_* configuration")
+        if (self.context_backend == "model" or self.trend_extraction_backend == "model") and not self.text_api_key:
+            raise ValueError("Selected service requires XCLOSET_TEXT_API_KEY")
+        if self.tryon_provider == "relay" and not self.image_edit_model:
+            raise ValueError("Relay try-on requires XCLOSET_IMAGE_EDIT_MODEL")
+        if self.tryon_provider == "fashn" and not self.tryon_api_key.get_secret_value():
+            raise ValueError("FASHN requires XCLOSET_TRYON_API_KEY")
         return self
 
     @property

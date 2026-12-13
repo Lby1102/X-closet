@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import uuid
 from collections import Counter
@@ -397,7 +398,13 @@ class PlanningService:
                 )
 
         # ⑤ 逐日复核；失败把 issues 交回生成模块修订一次
-        plans = await self._review_all(user_id, plans, avoid_tags, known)
+        plans = await self._review_all(user_id, plans, avoid_tags, known, garments)
+        # 修订可能更换单品，保存与返回必须使用最终通过复核的打包清单。
+        packing = _union_ids(plans)
+        if len(packing) > max_items:
+            raise PlanConstraintUnsatisfied(
+                f"复核修订后有 {len(packing)} 件单品，超过上限 {max_items} 件"
+            )
 
         # ⑥ 保存
         plan_id = new_plan_id()
@@ -477,8 +484,9 @@ class PlanningService:
         plans: list[_DayPlan],
         avoid_tags: list[str],
         known: set[str],
+        garments: list[Garment],
     ) -> list[_DayPlan]:
-        """复核全部日期；有问题的日子修订一次，仍不过则 NO_VALID_OUTFIT。"""
+        """逐日复核；把问题交回生成器修订一次，再复核修订稿。"""
         revised: list[_DayPlan] = []
         for item in plans:
             passed, issues = await self.reviewer.check(
@@ -490,8 +498,21 @@ class PlanningService:
             )
             if not passed:
                 logger.info("复核未通过 %s：%s，尝试修订一次", item.date, issues)
-                fixed = [gid for gid in item.garment_ids if gid in known]
-                fixed = list(dict.fromkeys(fixed))
+                revision_args = {
+                    "user_id": user_id,
+                    "day": _DayInput(index=item.index, date=item.date, scene=item.scene),
+                    "weather": item.weather,
+                    "candidates": garments,
+                    "avoid_tags": avoid_tags,
+                }
+                # 新适配器接收复核意见，已有的注入生成器仍可沿用原 propose 签名。
+                parameters = inspect.signature(self.stylist.propose).parameters
+                if "previous_issues" in parameters or any(
+                    parameter.kind == inspect.Parameter.VAR_KEYWORD
+                    for parameter in parameters.values()
+                ):
+                    revision_args["previous_issues"] = list(issues)
+                fixed, reason = await self.stylist.propose(**revision_args)
                 passed, issues = await self.reviewer.check(
                     user_id=user_id,
                     garment_ids=fixed,
@@ -510,7 +531,7 @@ class PlanningService:
                     scene=item.scene,
                     weather=item.weather,
                     garment_ids=fixed,
-                    reason=item.reason,
+                    reason=reason,
                 )
             revised.append(item)
         return revised

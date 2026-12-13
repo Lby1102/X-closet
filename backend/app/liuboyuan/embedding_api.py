@@ -26,12 +26,14 @@ class EmbeddingUnavailable(RuntimeError):
 class _Runtime:
     def __init__(self, model: str, device: str):
         import torch
-        from transformers import CLIPImageProcessor, CLIPModel
+        from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
         self.torch = torch
         self.lock = threading.Lock()
         self.processor = CLIPImageProcessor.from_pretrained(model, revision=CLIP_REVISION)
         self.encoder = CLIPModel.from_pretrained(model, revision=CLIP_REVISION).to(device).eval()
+        self.tokenizer = None
+        self.tokenizer_class = CLIPTokenizerFast
 
 
 @lru_cache(maxsize=2)

@@ -1,4 +1,4 @@
-"""Opt-in PostgreSQL acceptance for Liu's data handoff (no pgvector required).
+"""Opt-in PostgreSQL acceptance for Liu's data handoff with pgvector.
 
 Set XCLOSET_TEST_POSTGRES_URL to a disposable PostgreSQL server with CREATEDB
 privileges, then run: python -m pytest -q tests/test_postgres_data_handoff.py
@@ -23,9 +23,6 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
-from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, func, select, text
 from sqlalchemy.engine import make_url
@@ -95,22 +92,12 @@ def postgres_url():
             with engine.connect() as conn:
                 conn.exec_driver_sql(f'CREATE DATABASE "{name}" TEMPLATE template0')
         try:
-            with _safe_errors("install isolated PostgreSQL business tables (0001 and 0003)"):
+            with _safe_errors("migrate isolated PostgreSQL database (pgvector required)"):
                 isolated_url = target.render_as_string(hide_password=False)
                 config = Config()
                 config.set_main_option("script_location", (BACKEND / "alembic").as_posix())
                 config.set_main_option("sqlalchemy.url", isolated_url.replace("%", "%%"))
-                command.upgrade(config, "0001")
-                # 0003's table DDL is independent of 0002's vector extension. Reuse
-                # it here without stamping head or claiming to check the full chain.
-                trend_migration = ScriptDirectory.from_config(config).get_revision("0003")
-                migration_engine = create_engine(target, poolclass=NullPool)
-                try:
-                    with migration_engine.begin() as conn:
-                        with Operations.context(MigrationContext.configure(conn)):
-                            trend_migration.module.upgrade()
-                finally:
-                    migration_engine.dispose()
+                command.upgrade(config, "head")
             yield isolated_url
         finally:
             with _safe_errors("drop this run's isolated PostgreSQL database"):

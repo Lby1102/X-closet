@@ -22,13 +22,14 @@ class WorkflowError(Exception):
 
 class RecommendationService:
     """Coordinates the assigned recommendation workflow; ports can be replaced at startup."""
-    def __init__(self, weather=None, wardrobe=None, profile=None, trends=None, stylist=None, review=None):
+    def __init__(self, weather=None, wardrobe=None, profile=None, trends=None, stylist=None, review=None, compressor=None):
         self.weather = weather or DemoWeather()
         self.wardrobe = wardrobe or DemoWardrobe()
         self.profile = profile or DemoProfile()
         self.trends = trends or DemoTrends()
         self.stylist = stylist or RuleBasedStylist()
         self.review = review or LocalReview(self.wardrobe)
+        self.compressor = compressor
         self.recommendations: dict[tuple[str, str], Recommendation] = {}
         self.weather_snapshots: dict[tuple[str, str], Weather] = {}
 
@@ -46,7 +47,11 @@ class RecommendationService:
         messages = list(request.messages or [])
         if request.request:
             messages.append(ChatMessage(role=MessageRole.user, text=request.request))
-        context_task = asyncio.to_thread(compress, messages, request.scene.value)
+        context_task = (
+            self.compressor.compress(messages, request.scene.value)
+            if self.compressor is not None
+            else asyncio.to_thread(compress, messages, request.scene.value)
+        )
         results = await asyncio.gather(weather_task, garments_task, profile_task, trend_task,
                                        context_task, return_exceptions=True)
         weather, garments, profile, trend_result, compressed = results

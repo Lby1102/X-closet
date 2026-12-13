@@ -80,6 +80,15 @@ def build_module(services: Any) -> Any | None:
 
         vectors = PgGarmentVectorStore(services.db, model=embedder.model)
 
+    text_embedder = None
+    extractor = None
+    if services.settings.trend_search_backend == "clip":
+        from app.liuboyuan.text_embedding import LocalClipTextEmbedder
+        text_embedder = LocalClipTextEmbedder(services.settings.embedding_device)
+    if services.settings.trend_extraction_backend == "model":
+        from app.liuboyuan.model_trends import build_model_style_extractor
+        extractor = build_model_style_extractor(services.settings)
+
     try:
         module = build_liuboyuan_services(
             image_store=services.images,
@@ -91,7 +100,8 @@ def build_module(services: Any) -> Any | None:
             inspirations=SqlInspirationsAdapter(services.db),
             feedback=SqlFeedbackSource(services.db),
             profile_store=SqlProfileStore(services.db),
-            trend_repository=SqlTrendRepository(services.db),
+            trend_repository=SqlTrendRepository(services.db, text_embedder=text_embedder),
+            extractor=extractor,
         )
     except Exception as exc:  # pragma: no cover - 接口漂移
         logger.warning("刘博远模块装配失败，继续使用占位实现：%s", exc)

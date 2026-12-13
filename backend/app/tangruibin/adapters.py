@@ -132,6 +132,34 @@ class RuleBasedStylist:
         for item in items:
             if item.garment_id not in excluded:
                 grouped.setdefault(item.tags.category, []).append(item)
+
+        profile = context["profile"]
+        liked = set(profile.explicit.liked_styles)
+        learned = getattr(profile, "learned_weights", {}) or {}
+
+        def preference_rank(garment: Garment) -> tuple[int, float]:
+            tags = garment.tags
+            explicit_score = sum(tag in liked for tag in tags.style_tags)
+            # Memory stores plain, lowercase tag keys. Match each attribute once.
+            attributes = {
+                str(value).strip().lower()
+                for value in (
+                    *tags.style_tags,
+                    getattr(tags, "color", None),
+                    getattr(tags, "pattern", None),
+                    getattr(tags, "fit", None),
+                )
+                if value
+            }
+            learned_score = sum(learned.get(value, 0.0) for value in attributes)
+            return explicit_score, learned_score
+
+        has_learned_preferences = any(learned.values())
+        for category, garments in grouped.items():
+            # Keep the previous top-only preference ordering until feedback exists.
+            if category == "top" or has_learned_preferences:
+                garments.sort(key=preference_rank, reverse=True)
+
         tops = grouped.get("top", [])
         bottoms = grouped.get("bottom", [])
         if not tops or not bottoms:
@@ -141,8 +169,7 @@ class RuleBasedStylist:
                 return RecommendationDraft(outfits=[{"garment_ids": [dresses[0].garment_id],
                     "reason": "以衣橱中的连衣裙作为完整搭配，兼顾当前场景与天气。"}])
             return RecommendationDraft(outfits=[])
-        liked = set(context["profile"].explicit.liked_styles)
-        ranked = sorted(tops, key=lambda g: sum(tag in liked for tag in g.tags.style_tags), reverse=True)
+        ranked = tops
         index = context.get("day_index", None)
         if index is not None:
             # Planning mode: rotate for variety across days

@@ -130,6 +130,10 @@ class TrendCaseRow(Base):
     scene: Mapped[str | None] = mapped_column(String(32), nullable=True)
     season: Mapped[str | None] = mapped_column(String(32), nullable=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    embedding: Mapped[Any | None] = mapped_column(
+        Vector(GARMENT_VECTOR_DIM).with_variant(JSON(), "sqlite"), nullable=True
+    )
+    embedding_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc_naive)
 
 

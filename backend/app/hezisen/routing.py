@@ -18,7 +18,9 @@ import json
 import logging
 from typing import Any, Awaitable, Callable
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from app.core.config import Settings
 from app.hezisen.llm import chat_text, extract_json_object
@@ -27,6 +29,7 @@ from app.shared.models import (
     AssistantContext,
     AssistantRouteRequest,
     AssistantRouteResponse,
+    RecommendationCreateRequest, PlanCreateRequest, TryOnCreateRequest,
 )
 
 __all__ = [
@@ -59,6 +62,10 @@ _LABELS: dict[str, str] = {
     "date": "日期",
     "scene": "场景",
     "outfit_id": "想试穿哪套搭配",
+    "person_image_id": "已上传的人像图片 ID",
+    "garment_id": "想试穿的上衣 ID",
+    "days": "每天的日期和穿搭场景",
+    "max_items": "行李件数上限",
 }
 
 #: 发给模型的系统提示：只允许输出 JSON，便于 Pydantic 校验。
@@ -77,7 +84,8 @@ arguments 抽取规则（拿不到的字段就不填）：
 - city：城市名（recommend / plan 需要）
 - date：日期，统一 YYYY-MM-DD；相对时间（今天/明天/下周一）尽量换算
 - scene：commute / casual / business 之一（recommend 需要）
-- outfit_id：试穿的搭配 ID（tryon 需要）
+- outfit_id、person_image_id、garment_id：试穿所需的已保存搭配、已上传人像和上衣 ID
+- days：规划日期和场景数组 [{"date":"YYYY-MM-DD","scene":"commute|casual|business"}]，max_items：行李件数上限
 - reference_image_id、request 等：有就填，没有不填
 
 无法确定动作时 action 填 clarify，arguments 留空。"""
@@ -107,7 +115,7 @@ def _parse_prediction(raw: str) -> _Prediction:
 
 
 def _build_user_prompt(text: str, context: AssistantContext | None) -> str:
-    parts = [f"用户输入：{text}"]
+    parts = [f"当前日期（Asia/Shanghai）：{datetime.now(ZoneInfo('Asia/Shanghai')).date().isoformat()}", f"用户输入：{text}"]
     if context is not None:
         ctx_dump = context.model_dump(exclude_none=True)
         if ctx_dump:
@@ -151,7 +159,7 @@ def _merged_context(
     merged: dict[str, Any] = {}
     if explicit is not None:
         merged.update(explicit.model_dump(exclude_none=True))
-    for key in ("city", "date", "scene", "outfit_id"):
+    for key in ("city", "date", "scene", "outfit_id", "days", "max_items", "person_image_id", "garment_id", "reference_image_id", "request"):
         value = model_args.get(key)
         if value not in (None, "") and key not in merged:
             merged[key] = value
@@ -195,6 +203,23 @@ async def route(
     action, model_args = await cls(payload.text, payload.context, settings)
     ctx = _merged_context(model_args, payload.context)
     missing = missing_fields_for(action, ctx)
+
+    if action is AssistantAction.plan and ctx.get("days"):
+        missing = [key for key in missing if key != "date"]
+    target = {
+        AssistantAction.recommend: RecommendationCreateRequest,
+        AssistantAction.plan: PlanCreateRequest,
+        AssistantAction.tryon: TryOnCreateRequest,
+    }.get(action)
+    if action is AssistantAction.plan and "days" not in ctx and ctx.get("date") and ctx.get("scene"):
+        ctx["days"] = [{"date": ctx["date"], "scene": ctx["scene"]}]
+    if target is not None:
+        request_fields = {key: value for key, value in ctx.items() if key in target.model_fields}
+        try:
+            target.model_validate(request_fields)
+        except ValidationError as exc:
+            missing.extend(str(item["loc"][0]) for item in exc.errors() if item["loc"])
+            missing = list(dict.fromkeys(missing))
 
     if action is AssistantAction.clarify or missing:
         return AssistantRouteResponse(

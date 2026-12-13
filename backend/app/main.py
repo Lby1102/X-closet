@@ -123,6 +123,15 @@ def create_app(
                 "trends": _type_name(bundle.trends),
                 "closet": _type_name(bundle.closet),
             },
+            "capabilities": {
+                "recognition": "model" if conf.vision_enabled else "heuristic",
+                "recommendation": conf.recommendation_backend,
+                "context": conf.context_backend,
+                "visual_review": conf.visual_review_enabled,
+                "trend_search": conf.trend_search_backend,
+                "trend_extraction": conf.trend_extraction_backend,
+                "tryon": conf.tryon_provider,
+            },
             "weather_fixtures": conf.weather_fixtures or "live",
             "embedding": embedding_info if embedding_info else None,
         }

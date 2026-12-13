@@ -1,0 +1,172 @@
+.featureGrid {
+  display: grid;
+  gap: 22px;
+  margin-bottom: 48px;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0 24px;
+}
+.tab {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  padding: 10px 15px;
+  border-radius: 999px;
+  font-weight: 650;
+}
+.tabActive {
+  background: var(--leaf);
+  color: #fffef6;
+  border-color: var(--leaf);
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.field input,
+.field select,
+.field textarea {
+  border: 1px solid var(--line);
+  padding: 10px 11px;
+  color: var(--ink);
+  background: #fffef9;
+  min-height: 42px;
+}
+.fieldSpaced {
+  margin-top: 14px;
+}
+.subsection {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 20px;
+}
+.subsection h3 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.inspirationGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.inspirationGrid .imageFrame {
+  aspect-ratio: 1;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.resultGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.outfitCard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  background: #fffef9;
+}
+.outfitImages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.imageFrame {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #edf0e6;
+  border: 1px solid #dce1d3;
+}
+.imageFrame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.notice {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: #eef3e6;
+  color: #435b43;
+  line-height: 1.55;
+}
+.error {
+  background: #fff0ed;
+  color: #8d3d32;
+}
+.error small {
+  display: block;
+  margin-top: 4px;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.warningList {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: #765b2b;
+  font-size: 13px;
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.checkList {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+}
+.checkList label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.planDay {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  margin-top: 10px;
+}
+.routeAction {
+  font-size: 21px;
+  font-weight: 700;
+  margin-top: 6px;
+}
+.health {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 14px;
+}
+@media (max-width: 760px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+  .planDay {
+    grid-template-columns: 1fr;
+  }
+}

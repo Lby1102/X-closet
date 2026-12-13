@@ -26,6 +26,7 @@ import zlib
 from io import BytesIO
 
 from PIL import Image as PillowImage
+from anyio import CapacityLimiter, to_thread
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -132,6 +133,7 @@ class ImageService:
         self.storage = storage
         self.settings = settings
         self.max_bytes = int(max_bytes or settings.max_image_bytes)
+        self._decode_limiter = CapacityLimiter(settings.image_decode_concurrency)
 
     # ---- 写 -------------------------------------------------------------- #
     async def add(
@@ -146,7 +148,10 @@ class ImageService:
                 f"单张图片上限 {self.max_bytes // (1024 * 1024)} MB，"
                 f"本次 {len(payload)} 字节"
             )
-        media_type = validate_image(payload, self.settings.max_image_pixels)
+        media_type = await to_thread.run_sync(
+            validate_image, payload, self.settings.max_image_pixels,
+            limiter=self._decode_limiter,
+        )
 
         image_id = new_image_id()
         storage_key = self.storage.save(

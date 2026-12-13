@@ -134,6 +134,11 @@ class JobContext:
             raise RuntimeError("Job 只能注册一个成功事务写入器")
         self.success_writer = writer
 
+    def checkpoint(self, **values: Any) -> None:
+        """Persist provider progress without changing the request's idempotency digest."""
+        progress = self.runner._checkpoint(self.job_id, values)
+        self.params = {**self.params, "_progress": progress}
+
     def param(self, name: str, default: Any = None) -> Any:
         return self.params.get(name, default)
 
@@ -518,6 +523,20 @@ class JobService:
                 )
             )
 
+    def _checkpoint(self, job_id: str, values: Mapping[str, Any]) -> dict[str, Any]:
+        with self.db.session() as session:
+            row = session.scalar(
+                select(JobRow).where(JobRow.job_id == job_id).with_for_update()
+            )
+            if row is None or row.status != JobStatus.running.value:
+                raise RuntimeError("Only a running task can record progress")
+            params = dict(row.params or {})
+            progress = {**params.get("_progress", {}), **values}
+            params["_progress"] = progress
+            row.params = params
+            row.updated_at = now_utc_naive()
+            return progress
+
     def _set_stage(self, job_id: str, stage: str) -> None:
         """只更新未结束的任务，避免 succeeded 之后又被改。"""
         with self.db.session() as session:
@@ -652,11 +671,9 @@ class JobService:
             return JobError(
                 code=code, message=message, retryable=bool(getattr(exc, "retryable", False))
             )
-        text = " ".join(str(exc).split()) or type(exc).__name__
-        if len(text) > 300:
-            text = text[:299] + "…"
+        logger.error("任务发生未处理异常", exc_info=(type(exc), exc, exc.__traceback__))
         return JobError(
-            code=CODES.TASK_FAILED, message=f"{type(exc).__name__}: {text}", retryable=False
+            code=CODES.TASK_FAILED, message="任务处理失败，请凭 request_id 查看服务端日志", retryable=False
         )
 
     @staticmethod
