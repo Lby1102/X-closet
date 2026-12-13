@@ -57,8 +57,10 @@ scripts/local.ps1 start --skip-docker --demo
 真实模式不填假接口，也不会把规则或 Mock 静默当成真实服务：
 
 ```powershell
-scripts/local.ps1 start --real --skip-docker
+scripts/local.ps1 start --real --clip --weather hot
 ```
+
+2026-12-13 按项目所有者指定的自有中转站模型接入。文本和视觉使用 `gpt-6.2-sol`，图像编辑使用 `gpt-image-2`。对应模型名保存在本机私有配置中。上述命令使用固定高温天气，`--weather live` 使用实时天气。
 
 脚本读取 `backend/.env`；若存在本机私有中转配置，也读取 `backend/runtime/delivery-private/relay.env`。该文件不得提交，脚本不会打印其中的密钥。真实模式要求文本和视觉网关配置完整，并强制真实推荐、上下文、趋势抽取和视觉复核。试穿 provider 的选择为：
 
@@ -97,8 +99,8 @@ scripts/local.ps1 start --python C:\path\to\python.exe --demo
 
 ## 已知验收限制
 
-- 文本及视觉聊天接口曾返回 HTTP 400，后续诊断中 `gpt-5.2` 文本请求返回 `model_not_found`，视觉请求返回带 `Retry-After` 的 HTTP 429。真实模型推荐、模型路由、上下文压缩、模型趋势抽取、人物检测和成图质检需要聊天服务恢复后运行实测。候选模型仍需真实调用确认。诊断中私有 key 曾误显示在工具记录，已停止进一步使用，需要轮换该 key。
-- 图片编辑已完成单独的真实双图验收。通过完整人物检测和成图质检的真实试穿 Job 仍需聊天服务恢复后验证。
+- 早期 `gpt-5.2` 的 `model_not_found` 和视觉聊天限流属于历史验收记录。改用 `gpt-6.2-sol` 后，文本调用、人物检测和三图成图质检均已实测通过。诊断中私有 key 曾误显示在工具记录，需要轮换该 key。
+- `gpt-image-2` 已完成真实双图编辑验收，结果为 1,964,826 字节。完整独立 Worker 真实试穿 Job 的结果见下方真实模式验收记录。
 - Edge 控制页可读取 DOM 并通过节点点击打开页面和提交推荐，当前控制页计时器出现超时。后端已确认该页面提交的推荐任务成功，页面轮询最终展示尚需结合前端自动测试核对。
 - 验收数据使用合成图片并带本轮标记。本机验收会新增衣物、推荐、反馈、计划及收藏，回执保留创建 ID 和请求 ID。
 
@@ -114,8 +116,22 @@ python scripts/acceptance_delivery.py --base-url http://127.0.0.1:8040 --user u_
 
 2026-12-13 的本机完整运行 `bba1bb4653f6460ca91bf01d90e2febb` 退出码为 0。9 项检查通过，7 个异步任务成功，覆盖上传、识别、确认入库、偏好、灵感收藏、推荐保存、两次反馈记忆更新、三日规划和路由。画像版本从 1 增至 2，规划打包 5 件且上限为 5。回执保存在被 Git 忽略的 `backend/runtime/delivery-acceptance/`。
 
-中转站使用项目所有者授权的本机私有配置。`gpt-image-1.5` 已实际完成合成人物图片生成和人像、上衣双图编辑，双图结果为 1,985,298 字节。文本及视觉聊天接口验收遇到 HTTP 429 账户限流，模型推荐、人物检测和成图质检的真实调用仍待额度恢复后验证。本机默认演示显示规则和 Mock 状态。
+中转站使用项目所有者授权的本机私有配置。当前运行真实模式，文本、视觉模型为 `gpt-6.2-sol`，图像编辑模型为 `gpt-image-2`。后者已完成合成人像与上衣双图编辑，GPT 6.2 SOL 对人物检测和三图结果质检均返回通过。趋势模型抽取另有真实合成页面验收，返回 1 个带摘要且图片映射正确的案例。
 
-后端当前全量回归结果为 445 passed、12 skipped、6 subtests passed。真实 CLIP 文本与 pgvector 专项另有 6 项通过，验证趋势向量回填、语义排序和跨用户隔离。前端 `npm run build`、`npm run format:check` 均通过，完整 Playwright 回归 22 项通过，其中新增功能 4 项。Playwright 使用请求拦截验证前端行为，本机真实 HTTP 业务验收由上述脚本另行完成。
+后端当前全量回归结果为 446 passed、12 skipped、6 subtests passed。真实 CLIP 文本与 pgvector 专项另有 6 项通过，验证趋势向量回填、语义排序和跨用户隔离。前端 `npm run build`、`npm run format:check` 均通过，完整 Playwright 回归 22 项通过，其中新增功能 4 项。Playwright 使用请求拦截验证前端行为，本机真实 HTTP 业务验收由上述脚本另行完成。
 
 启动入口帮助、PowerShell 参数转发、语法编译及进程身份校验均已通过。停止已验证能够回收本轮三个服务并保留数据库数据，随后 `demo --clip --weather hot` 重启成功。重启后完整业务验收再次 9 项通过，运行 ID 为 `ccd65c8ec5c443e78f757870a1b27d32`，回执位于同一运行时目录。
+
+## GPT 6.2 SOL 与 image2 真实模式验收
+
+2026-12-13 切换到 `gpt-6.2-sol` 文本及视觉、`gpt-image-2` 图像编辑，以独立 polling Worker 运行完整 HTTP 流程。
+
+```powershell
+python scripts/acceptance_delivery.py --timeout 900 --real-tryon
+```
+
+运行 `f04218163c024be08d3fa10231c520fa` 退出码为 0，10 项检查全部通过，8 个异步任务全部成功，包括 3 次真实服装识别、推荐、2 次反馈记忆、三日规划和真实试穿。推荐启用了模型上下文压缩及视觉复核。画像版本从 5 增至 6，三日规划打包 3 件且上限为 5。试穿经过人物检测、图像编辑和成图质检后保存为新图片，结果可读取和解码。
+
+本轮使用 `hot` 固定天气和真实本地 CLIP，实时天气未在本轮验证。真实趋势抽取单独使用合成页面内容验证，未运行外部网站采集。实际交付数据库的 CLIP 语义检索与用户隔离专项另有 6 项通过。所有本轮验收新增数据保留在本机。
+
+完整回执位于 `backend/runtime/delivery-acceptance/f04218163c024be08d3fa10231c520fa.json`，模型专项回执位于 `backend/runtime/delivery-private/model-choice-receipt.json`。这些运行时文件均被 Git 忽略。

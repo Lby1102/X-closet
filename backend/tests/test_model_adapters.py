@@ -305,6 +305,44 @@ async def test_trend_extractor_uses_existing_callback_shape_and_provider_image_u
     assert '"image_urls": ["https://cdn.invalid/look.jpg"]' in seen["prompt"]
 
 
+@pytest.mark.asyncio
+async def test_trend_extractor_maps_opaque_candidates_back_without_forwarding_image_urls():
+    captured = {}
+
+    def handler(request):
+        prompt = json.loads(request.content)["messages"][-1]["content"]
+        captured["prompt"] = prompt
+        assert "https://cdn.private.invalid/look-a.jpg" not in prompt
+        assert "https://cdn.private.invalid/look-b.jpg" not in prompt
+        assert "candidate-image-1" in prompt
+        return reply(json.dumps({
+            "cases": [
+                {"image_url": "candidate-image-2", "summary": "第二张候选", "style": "minimal", "tags": ["minimal"]},
+                {"image_url": "invented-image-token", "summary": "幻觉候选", "style": "casual", "tags": []},
+            ]
+        }))
+
+    gateway = ModelGateway.from_settings(
+        settings(), "text", transport=httpx.MockTransport(handler)
+    )
+    extractor = build_model_style_extractor(settings(), gateway=gateway)
+    page = FetchedPage(
+        url="https://source.invalid/permitted-page",
+        title="Authorized page title",
+        text="minimal outfit article",
+        image_urls=(
+            "https://cdn.private.invalid/look-a.jpg",
+            "https://cdn.private.invalid/look-b.jpg",
+        ),
+    )
+    cases = await extractor.extract(page)
+    assert [case.image_url for case in cases] == [
+        "https://cdn.private.invalid/look-b.jpg",
+        "https://cdn.private.invalid/look-a.jpg",
+    ]
+    assert "https://source.invalid/permitted-page" in captured["prompt"]
+
+
 def test_builders_require_explicit_model_configuration():
     with pytest.raises(ModelGatewayError):
         build_model_stylist(Settings(_env_file=None))
