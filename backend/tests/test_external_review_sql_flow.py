@@ -264,6 +264,27 @@ def test_trend_failure_degrades_to_wardrobe_recommendation(sql_app, monkeypatch)
     assert any(warning.startswith("TREND_UNAVAILABLE") for warning in job["result"]["warnings"])
 
 
+def test_trend_search_failure_keeps_details_out_of_recommendation_job(sql_app, monkeypatch, caplog):
+    client, services, stylist, _ids, _foreign, _reference_image_id = sql_app
+    detail = "synthetic-trend-detail credential=pr13-test-only SELECT trend_cases"
+
+    async def fail_search(*_args, **_kwargs):
+        raise RuntimeError(detail)
+
+    monkeypatch.setattr(services.trends, "search", fail_search)
+    with caplog.at_level("WARNING", logger="app.liuboyuan.trends"):
+        response = support.submit(client, "/api/v1/recommendations", REQUEST, key="trend-sanitized")
+        assert response.status_code == 202, response.text
+        job = support.wait_job(client, response.json()["data"]["job_id"])
+
+    assert job["status"] == "succeeded", job
+    assert stylist.calls[0]["trend_count"] == 0
+    assert "TREND_SEARCH_FAILED: 趋势暂不可用，本次推荐不使用趋势案例。" in job["result"]["warnings"]
+    assert "synthetic-trend-detail" not in json.dumps(job, ensure_ascii=False)
+    assert "pr13-test-only" not in json.dumps(job, ensure_ascii=False)
+    assert detail in caplog.text
+
+
 def run_job(sql_app, reject_rounds, name):
     client, services, stylist, ids, foreign, tryon_image_id = sql_app
     stylist.reject_rounds = reject_rounds
