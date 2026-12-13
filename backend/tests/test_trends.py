@@ -514,20 +514,25 @@ class TestSearch(TrendsTestCase):
         )
 
     async def test_search_failure_returns_warning_for_recommender(self) -> None:
+        detail = "db down; synthetic credential=pr13-test-only; SELECT trend_cases"
+
         class BrokenRepository(InMemoryTrendRepository):
             async def search(self, *args, **kwargs):
-                raise RuntimeError("db down")
+                raise RuntimeError(detail)
 
         service, _ = self.build(
             handler_for({}), sources=[], repository=BrokenRepository()
         )
-        cases, warnings = await service.search_with_warnings(
-            "commute", "spring", 3, user_id="u1"
-        )
+        with self.assertLogs("app.liuboyuan.trends", level="WARNING") as logs:
+            cases, warnings = await service.search_with_warnings(
+                "commute", "spring", 3, user_id="u1"
+            )
         self.assertEqual(cases, [])
-        self.assertEqual(len(warnings), 1)
-        self.assertIn("TREND_SEARCH_FAILED", warnings[0])
-        self.assertIn("db down", warnings[0])
+        self.assertEqual(
+            warnings, ["TREND_SEARCH_FAILED: 趋势暂不可用，本次推荐不使用趋势案例。"]
+        )
+        self.assertNotIn("pr13-test-only", " ".join(warnings))
+        self.assertIn(detail, logs.output[0])
 
 
 # --------------------------------------------------------------------------- #
