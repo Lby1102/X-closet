@@ -308,8 +308,6 @@ def _safe_error_summary(response: httpx.Response, secret: str) -> str:
     error = body.get("error")
     if not isinstance(error, Mapping):
         return "provider_error=unknown_body"
-    if not isinstance(error, Mapping):
-        return "provider_error=unknown_body"
     safe_fields: list[str] = []
     for field in ("type", "code", "param"):
         value = error.get(field)
