@@ -93,6 +93,7 @@ class PlanningRecommendationStylist:
             "inspiration_image_urls": list(profile.inspiration_image_urls[:3]),
             "allowed_garment_ids": sorted(allowed_ids) if allowed_ids is not None else None,
             "avoid_tags": list(avoid_tags),
+            "day_index": int(getattr(day, "index", 0)),
         }
         draft = await self.recommendation.stylist.propose(context, None)
         if not isinstance(draft, RecommendationDraft):
