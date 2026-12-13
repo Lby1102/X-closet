@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.guozijun.planning import filter_candidates_for_weather
 from app.shared.models import RecommendationCreateRequest, RecommendationDraft, Scene
 from app.tangruibin.adapters import (
     MemoryProfileAdapter,
@@ -59,6 +60,10 @@ class PlanningRecommendationStylist:
                 continue
             eligible.append(garment)
 
+        # Match the planner's own warmth/rain filtering before the shared stylist
+        # sees candidates. Otherwise it can choose a light garment that the planner's
+        # reviewer will correctly reject (e.g. a light top on a cold rainy day).
+        eligible = filter_candidates_for_weather(eligible, weather)
         if not eligible:
             return [], ""
 

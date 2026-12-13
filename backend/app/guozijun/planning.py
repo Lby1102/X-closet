@@ -46,6 +46,7 @@ __all__ = [
     "RuleStylist",
     "StylistPort",
     "WardrobePort",
+    "filter_candidates_for_weather",
     "new_outfit_id",
     "new_plan_id",
 ]
@@ -164,7 +165,9 @@ def _comfortable(weather: Weather) -> set[str]:
     return {"light", "medium", "warm"}
 
 
-def _filtered(candidates: list[Garment], weather: Weather) -> list[Garment]:
+def filter_candidates_for_weather(
+    candidates: list[Garment], weather: Weather
+) -> list[Garment]:
     """先按天气筛厚度，筛空了就退回全量（避免天气边界直接判无解）。"""
     allowed = _comfortable(weather)
     kept = [item for item in candidates if _warmth_of(item) in allowed]
@@ -194,7 +197,7 @@ class RuleStylist:
             if not _banned(item, banned)
             and (allowed is None or item.garment_id in allowed)
         ]
-        pool = _filtered(pool, weather)
+        pool = filter_candidates_for_weather(pool, weather)
         if not pool:
             return [], ""
 
