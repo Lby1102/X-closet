@@ -63,9 +63,17 @@ def build_module(services: Any) -> Any | None:
 
     from app.integration.sql_trends import SqlTrendRepository
     from app.liuboyuan.vision_api import build_vision_analyzer
-    from app.liuboyuan.wardrobe import HashImageEmbedder
+    from app.liuboyuan.embedding_api import build_embedder
 
-    embedder = HashImageEmbedder()
+    embedder = build_embedder(services.settings)
+    logger.info(
+        "嵌入向量配置：provider=%s, model=%s, dimension=%d, device=%s",
+        services.settings.embedding_provider,
+        embedder.model,
+        embedder.dimension,
+        services.settings.embedding_device,
+    )
+
     vectors = None
     if services.db.engine.dialect.name == "postgresql":
         from app.integration.pg_vectors import PgGarmentVectorStore

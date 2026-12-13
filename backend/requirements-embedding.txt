@@ -1,0 +1,15 @@
+# X Closet · 可选依赖：本地 CLIP 语义向量
+#
+# 安装后可启用 XCLOSET_EMBEDDING_PROVIDER=clip 进行语义检索。
+# 未安装时 embedding_provider 保持默认 hash（感知哈希，离线可用）。
+#
+# 安装方式：
+#   ../../.zcode/clip-venv/Scripts/pip.exe install -r requirements-embedding.txt
+#
+# 注意：
+# - torch 自动选择 CPU 版本（3GB 左右）
+# - GPU 版本需手动安装：pip install torch --index-url https://download.pytorch.org/whl/cu118
+# - 模型文件首次运行时自动下载到用户缓存目录（约 600MB）
+
+torch>=2.0,<3
+transformers>=4.30,<5

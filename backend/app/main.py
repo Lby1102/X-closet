@@ -103,6 +103,13 @@ def create_app(
     @app.get("/healthz", tags=["运维"], summary="健康检查（装配结果一目了然）")
     async def healthz() -> dict[str, Any]:
         """联调时先看这里：谁在处理任务、衣橱/复核/推荐各接的是哪套实现。"""
+        embedding_info = {}
+        if bundle.wardrobe is not None and hasattr(bundle.wardrobe, 'embedder'):
+            embedder = bundle.wardrobe.embedder
+            embedding_info = {
+                "model": getattr(embedder, 'model', 'unknown'),
+                "dimension": getattr(embedder, 'dimension', 0),
+            }
         return {
             "status": "ok",
             "version": conf.version,
@@ -117,6 +124,7 @@ def create_app(
                 "closet": _type_name(bundle.closet),
             },
             "weather_fixtures": conf.weather_fixtures or "live",
+            "embedding": embedding_info if embedding_info else None,
         }
 
     @app.get("/", include_in_schema=False)

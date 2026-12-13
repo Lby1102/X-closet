@@ -102,12 +102,23 @@ class Settings(BaseSettings):
     vision_timeout: float = Field(default=20.0, gt=0, allow_inf_nan=False)
 
     # ---- 复核实现选择 ---------------------------------------------------- #
-    # auto   = backend/xuyufei-review 存在就用徐宇飞的真实复核，否则用内置 SQL 版
+    # auto   = backend/xuyufei-review 存在就用徐宇飞的真实复核,否则用内置 SQL 版
     # sql    = 强制用内置 SqlWardrobeReview
     # external = 强制用徐宇飞的 review.check（缺失时报错）
     review_backend: str = "auto"
     # 显式验收开关：用固定 PASS / REVISE / FAIL 输入替代生成器。
     review_scenario_stylist: bool = False
+
+    # ---- 嵌入向量配置 ---------------------------------------------------- #
+    # hash = 感知哈希（离线，快速，适合演示）
+    # clip = CLIP 语义向量（需要模型文件，更准确）
+    embedding_provider: str = "hash"
+    # CLIP 模型固定为 openai/clip-vit-base-patch32
+    embedding_model: str = "openai/clip-vit-base-patch32"
+    # 向量维度固定 512
+    embedding_dimension: int = 512
+    # cpu = CPU 推理；cuda = GPU 推理（需要 CUDA 环境）
+    embedding_device: str = "cpu"
 
     extra: dict = Field(default_factory=dict)
 
@@ -137,6 +148,24 @@ class Settings(BaseSettings):
         text = (value or "auto").strip().lower()
         if text not in allowed:
             raise ValueError("XCLOSET_REVIEW_BACKEND 必须是 auto/sql/external 之一")
+        return text
+
+    @field_validator("embedding_provider")
+    @classmethod
+    def _check_embedding_provider(cls, value: str) -> str:
+        allowed = {"hash", "clip"}
+        text = (value or "hash").strip().lower()
+        if text not in allowed:
+            raise ValueError("XCLOSET_EMBEDDING_PROVIDER 必须是 hash/clip 之一")
+        return text
+
+    @field_validator("embedding_device")
+    @classmethod
+    def _check_embedding_device(cls, value: str) -> str:
+        allowed = {"cpu", "cuda"}
+        text = (value or "cpu").strip().lower()
+        if text not in allowed:
+            raise ValueError("XCLOSET_EMBEDDING_DEVICE 必须是 cpu/cuda 之一")
         return text
 
     @field_validator("vision_base_url", "vision_model")
