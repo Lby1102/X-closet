@@ -143,17 +143,34 @@ class RuleBasedStylist:
             return RecommendationDraft(outfits=[])
         liked = set(context["profile"].explicit.liked_styles)
         ranked = sorted(tops, key=lambda g: sum(tag in liked for tag in g.tags.style_tags), reverse=True)
-        pairings = [(ranked[0], bottoms[0]), (ranked[-1], bottoms[-1])]
+        index = context.get("day_index", None)
+        if index is not None:
+            # Planning mode: rotate for variety across days
+            pairings = [(ranked[index % len(ranked)], bottoms[index % len(bottoms)])]
+        else:
+            # Normal recommendation mode: pick best and alternative
+            pairings = [(ranked[0], bottoms[0]), (ranked[-1], bottoms[-1])]
         output = []
         for top, bottom in pairings:
             ids = [top.garment_id, bottom.garment_id]
+            # Add shoes only in planning mode (day_index present) to match RuleStylist
+            if context.get("day_index") is not None:
+                shoes_list = grouped.get("shoes", [])
+                if shoes_list:
+                    shoes = shoes_list[context["day_index"] % len(shoes_list)]
+                    ids.append(shoes.garment_id)
             coat = next(iter(grouped.get("outerwear", [])), None)
+            added_coat = False
             if coat and context["weather"].apparent_temp_c < 14:
                 ids.append(coat.garment_id)
+                added_coat = True
             if len(output) and ids == output[0]["garment_ids"]:
                 continue
             style = "、".join(top.tags.style_tags[:2] + bottom.tags.style_tags[:1]) or "协调"
-            output.append({"garment_ids": ids, "reason": f"{style}风格组合；结合{context['weather'].apparent_temp_c:g}℃天气选择衣物。"})
+            outfit_desc = f"{style}风格组合"
+            if added_coat:
+                outfit_desc += "、外套"
+            output.append({"garment_ids": ids, "reason": f"{outfit_desc}；结合{context['weather'].apparent_temp_c:g}℃天气选择衣物。"})
         return RecommendationDraft(outfits=output[:2])
 
 
