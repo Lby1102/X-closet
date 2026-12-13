@@ -57,6 +57,28 @@ async def test_planning_cold_weather_keeps_coat_and_explains_it():
 
 
 @pytest.mark.asyncio
+async def test_hot_weather_with_null_warmth_bottoms_and_shoes_keeps_complete_outfit():
+    context = make_context()
+    context["day_index"] = 0
+    context["weather"].apparent_temp_c = 36.0
+    context["weather"].rain_probability = 0
+
+    for garment in context["garments"]:
+        category = garment.tags.category
+        index = int(garment.garment_id.rsplit("_", 1)[1])
+        if category == "top":
+            garment.tags.warmth = ("light", "medium", "light")[index]
+        elif category in {"bottom", "shoes"}:
+            garment.tags.warmth = None
+        else:
+            garment.tags.warmth = "warm"
+
+    draft = await RuleBasedStylist().propose(context)
+
+    assert draft.outfits[0].garment_ids == ["top_0", "bottom_0", "shoes_0"]
+
+
+@pytest.mark.asyncio
 async def test_planning_rotation_respects_reviewer_exclusions():
     context = make_context()
     context["day_index"] = 0

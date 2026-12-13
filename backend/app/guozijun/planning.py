@@ -152,8 +152,9 @@ class DbWardrobe:
         )
 
 
-def _warmth_of(garment: Garment) -> str:
-    return garment.tags.warmth.value if garment.tags.warmth else "medium"
+def _warmth_of(garment: Garment) -> str | None:
+    warmth = getattr(garment.tags, "warmth", None)
+    return str(getattr(warmth, "value", warmth)) if warmth else None
 
 
 def _comfortable(weather: Weather) -> set[str]:
@@ -168,9 +169,13 @@ def _comfortable(weather: Weather) -> set[str]:
 def filter_candidates_for_weather(
     candidates: list[Garment], weather: Weather
 ) -> list[Garment]:
-    """先按天气筛厚度，筛空了就退回全量（避免天气边界直接判无解）。"""
+    """过滤显式不适合天气的厚度；未知厚度保留，筛空时退回全量。"""
     allowed = _comfortable(weather)
-    kept = [item for item in candidates if _warmth_of(item) in allowed]
+    kept = [
+        item
+        for item in candidates
+        if _warmth_of(item) is None or _warmth_of(item) in allowed
+    ]
     return kept or list(candidates)
 
 
