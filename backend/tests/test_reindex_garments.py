@@ -57,6 +57,27 @@ class TestReindexGarmentsSafety:
         assert result.returncode == 1
         assert "hash embeddings is not allowed" in result.stderr
     
+    def test_clip_entrypoint_runs_without_exposing_connection(self, monkeypatch, capsys):
+        from scripts import reindex_garments as script
+
+        settings = Settings(
+            _env_file=None,
+            database_url="postgresql+psycopg2://user:private_password@localhost/test_db",
+            embedding_provider="clip",
+        )
+        service = MagicMock()
+        monkeypatch.setattr(sys, "argv", [str(SCRIPT_PATH), "u_test"])
+        monkeypatch.setattr(script, "Settings", lambda: settings)
+        monkeypatch.setattr(script, "build_worker_service", lambda conf: service)
+        run = AsyncMock(return_value=0)
+        monkeypatch.setattr(script, "reindex_users", run)
+
+        assert script.main() == 0
+        run.assert_awaited_once_with(service, ["u_test"])
+        output = capsys.readouterr()
+        assert "private_password" not in output.out + output.err
+        assert "Starting reindex" in output.out
+
     def test_requires_user_arguments(self):
         """Should require at least one user ID."""
         result = subprocess.run(

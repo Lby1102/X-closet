@@ -52,7 +52,7 @@ def main() -> int:
         return 1
     
     print(f"Starting reindex for {len(user_ids)} user(s)...")
-    print(f"Database: {db_url[:50]}...")
+    print("Database: PostgreSQL (connection details omitted)")
     
     # Build service container
     try:
