@@ -35,6 +35,7 @@ class PlanningRecommendationStylist:
         candidates: list[Any],
         avoid_tags: list[str],
         allowed: set[str] | None = None,
+        previous_issues: list[str] | None = None,
     ) -> tuple[list[str], str]:
         day_date = day.date
         scene = str(getattr(day.scene, "value", day.scene))
@@ -100,7 +101,14 @@ class PlanningRecommendationStylist:
             "avoid_tags": list(avoid_tags),
             "day_index": int(getattr(day, "index", 0)),
         }
-        draft = await self.recommendation.stylist.propose(context, None)
+        review_issues = []
+        for issue in previous_issues or []:
+            garment_id, separator, reason = issue.partition(": ")
+            review_issues.append({
+                "garment_id": garment_id if separator else "",
+                "reason": reason if separator else issue,
+            })
+        draft = await self.recommendation.stylist.propose(context, review_issues or None)
         if not isinstance(draft, RecommendationDraft):
             draft = RecommendationDraft.model_validate(draft)
         if not draft.outfits:

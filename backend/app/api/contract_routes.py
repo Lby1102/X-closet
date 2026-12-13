@@ -319,6 +319,9 @@ async def create_tryon(
         raise NotFound(f"搭配不存在：{payload.outfit_id}")
     if payload.garment_id not in outfit.garment_ids:
         raise InvalidInput("garment_id 必须出现在 outfit_id 中")
+    garment = repo.get_garment(request.app.state.db, user_id, payload.garment_id)
+    if garment is None or getattr(garment.tags.category, "value", garment.tags.category) != "top":
+        raise InvalidInput("试穿仅支持已保存搭配中的上衣")
     job = await _submit(
         request,
         user_id=user_id,

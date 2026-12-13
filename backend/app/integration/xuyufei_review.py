@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-from app.shared.models import ReviewResult
+from app.shared.models import RecommendationDraft, ReviewResult
 
 __all__ = ["ExternalReview", "default_root", "is_available", "load_module"]
 
@@ -112,6 +112,8 @@ class ExternalReview:
         weather: Any = None,
         profile: Any = None,
     ) -> ReviewResult:
+        if isinstance(draft, dict):
+            draft = RecommendationDraft.model_validate(draft)
         outfits = list(getattr(draft, "outfits", None) or [])
         if not outfits:
             # 没有搭配就没有可复核的单品；与内置实现保持一致（passed=True）

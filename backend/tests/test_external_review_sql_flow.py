@@ -355,7 +355,10 @@ def run_job(sql_app, reject_rounds, name):
             {
                 "person_image_id": tryon_image_id,
                 "outfit_id": outfit["outfit_id"],
-                "garment_id": outfit["garment_ids"][0],
+                "garment_id": next(
+                    garment_id for garment_id in outfit["garment_ids"]
+                    if repo.get_garment(services.db, USER, garment_id).tags.category == "top"
+                ),
             },
             key=f"tryon-{name}",
         )

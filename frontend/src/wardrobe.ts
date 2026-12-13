@@ -113,7 +113,187 @@ export const wardrobe = {
   list(signal: AbortSignal) {
     return call<{ items: Garment[] }>('/garments', signal);
   },
+  recommendations(payload: RecommendationRequest, key: string, signal: AbortSignal) {
+    return call<Job>('/recommendations', signal, jsonPost(payload, { 'Idempotency-Key': key }));
+  },
+  recommendation(id: string, signal: AbortSignal) {
+    return call<Recommendation>(`/recommendations/${encodeURIComponent(id)}`, signal);
+  },
+  preferences(signal: AbortSignal) {
+    return call<Preferences>('/preferences', signal);
+  },
+  inspirations(signal: AbortSignal) {
+    return call<{ items: Inspiration[] }>('/inspirations', signal);
+  },
+  createInspiration(payload: InspirationRequest, signal: AbortSignal) {
+    return call<Inspiration>('/inspirations', signal, jsonPost(payload));
+  },
+  collectInspirations(payload: CollectInspirationsRequest, key: string, signal: AbortSignal) {
+    return call<Job>('/inspirations:collect', signal, jsonPost(payload, { 'Idempotency-Key': key }));
+  },
+  updatePreferences(payload: Preferences, signal: AbortSignal) {
+    return call<Preferences>('/preferences', signal, { ...jsonPost(payload), method: 'PUT' });
+  },
+  feedback(payload: FeedbackRequest, key: string, signal: AbortSignal) {
+    return call<FeedbackCreated>('/feedback', signal, jsonPost(payload, { 'Idempotency-Key': key }));
+  },
+  plan(payload: PlanRequest, key: string, signal: AbortSignal) {
+    return call<Job>('/plans', signal, jsonPost(payload, { 'Idempotency-Key': key }));
+  },
+  route(payload: RouteRequest, signal: AbortSignal) {
+    return call<RouteResponse>('/assistant/route', signal, jsonPost(payload));
+  },
+  tryon(payload: TryOnRequest, key: string, signal: AbortSignal) {
+    return call<Job>('/tryons', signal, jsonPost(payload, { 'Idempotency-Key': key }));
+  },
+  health(signal: AbortSignal) {
+    return callHealth<HealthStatus>('/healthz', signal);
+  },
 };
+
+export interface Outfit {
+  outfit_id: string;
+  garment_ids: string[];
+  reason: string;
+}
+export interface Recommendation {
+  recommendation_id: string;
+  outfits: Outfit[];
+  warnings: string[];
+}
+export interface Preferences {
+  liked_styles: string[];
+  avoid_tags: string[];
+}
+export interface Inspiration {
+  inspiration_id: string;
+  image_id: string;
+  image_url: string;
+  tags: string[];
+  source_url: string | null;
+}
+export interface InspirationRequest {
+  image_id: string;
+  tags?: string[] | null;
+  source_url?: string | null;
+}
+export interface CollectInspirationsRequest {
+  style: string;
+  season?: 'spring' | 'summer' | 'autumn' | 'winter' | null;
+}
+export interface FeedbackRequest {
+  outfit_id: string;
+  action: 'like' | 'dislike';
+  reason?: string | null;
+}
+export interface FeedbackCreated {
+  feedback_id: string;
+  memory_job_id: string;
+}
+export interface RecommendationRequest {
+  city: string;
+  date: string;
+  scene: 'commute' | 'casual' | 'business';
+  request?: string | null;
+  reference_image_id?: string | null;
+  messages?: { role: 'user' | 'assistant'; text: string }[] | null;
+}
+export interface PlanRequest {
+  city: string;
+  days: { date: string; scene: 'commute' | 'casual' | 'business' }[];
+  max_items: number;
+}
+export interface PlanResult {
+  plan_id: string;
+  days: { date: string; outfit: Outfit }[];
+  packing_garment_ids: string[];
+}
+export interface TryOnRequest {
+  person_image_id: string;
+  outfit_id: string;
+  garment_id: string;
+}
+export interface TryOnResult {
+  tryon_id: string;
+  image_id: string;
+  image_url: string;
+}
+export interface RouteRequest {
+  text: string;
+  image_ids?: string[] | null;
+  context?: {
+    city?: string | null;
+    date?: string | null;
+    scene?: RecommendationRequest['scene'] | null;
+  } | null;
+}
+export interface RouteResponse {
+  action: 'wardrobe' | 'recommend' | 'tryon' | 'plan' | 'clarify';
+  arguments: Record<string, unknown>;
+  missing_fields: string[];
+  question: string | null;
+}
+export interface HealthStatus {
+  status: string;
+  version?: string;
+  handlers?: Record<string, string>;
+  assembly?: Record<string, string>;
+  embedding?: { model?: string; dimension?: number } | null;
+  [key: string]: unknown;
+}
+
+async function callHealth<T>(path: string, signal: AbortSignal): Promise<ApiReply<T>> {
+  const response = await fetch(path, { signal, cache: 'no-store' });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body || typeof body !== 'object') {
+    throw new ApiError('健康检查失败，请检查后端连接。', `HTTP_${response.status}`, response.status >= 500);
+  }
+  return { data: body as T, request_id: response.headers.get('X-Request-Id') ?? '', mockAdapter: false };
+}
+
+export function sleepWithAbort(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    const abort = () => {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
+export async function pollJob(
+  id: string,
+  signal: AbortSignal,
+  onProgress?: (job: Job) => void,
+): Promise<{ job: Job; requestId: string }> {
+  let reply = await wardrobe.job(id, signal);
+  while (reply.data.status === 'queued' || reply.data.status === 'running') {
+    onProgress?.(reply.data);
+    await sleepWithAbort(1500, signal);
+    reply = await wardrobe.job(id, signal);
+  }
+  onProgress?.(reply.data);
+  if (reply.data.status === 'failed') {
+    const error = reply.data.error;
+    throw new ApiError(
+      error?.message ?? '任务失败。',
+      error?.code ?? 'TASK_FAILED',
+      error?.retryable ?? false,
+      reply.request_id,
+    );
+  }
+  return { job: reply.data, requestId: reply.request_id };
+}
+
+export function resultAs<T>(job: Job): T {
+  return job.result as T;
+}
+
 export function validatePhoto(file: File): string | null {
   if (!(file.type ? ['image/jpeg', 'image/png'].includes(file.type) : /\.(jpe?g|png)$/i.test(file.name)))
     return '请选择 JPG 或 PNG 格式的照片。';

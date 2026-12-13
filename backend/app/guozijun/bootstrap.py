@@ -109,6 +109,21 @@ def build_services(
     # 3) 仍没有实现的端点才装契约占位（避免「先占位再覆盖」的重复注册告警）
     _register_mock_handlers(services)
 
+    if services.settings.tryon_provider != "mock":
+        from app.integration.model_gateway import ModelGateway
+        from app.tryon.quality import QualityInspector
+        from app.tryon.service import build_handler
+        if services.settings.tryon_provider == "relay":
+            from app.tryon.relay_provider import RelayEditProvider
+            provider = RelayEditProvider(services.settings)
+        else:
+            from app.tryon.provider import FashnProvider
+            provider = FashnProvider(services.settings)
+        services.jobs.register("tryon", build_handler(
+            services, provider, QualityInspector(ModelGateway.from_settings(services.settings, "vision"))
+        ))
+        services.handlers["tryon"] = services.settings.tryon_provider
+
     if start_worker and conf.job_backend == "polling":
         # 惰性导入：worker 模块会 import 本文件，顶层导入会让 `python -m app.guozijun.worker`
         # 触发 runpy 的重复加载警告
@@ -151,6 +166,11 @@ def _assemble_modules(
             services.handlers[job_type] = "liuboyuan"
 
         services.review = _resolve_review(services, module.wardrobe, review)
+        if services.settings.visual_review_enabled:
+            from app.integration.model_review import build_model_visual_review
+            services.review = build_model_visual_review(
+                services.settings, rule_review=services.review, images=services.images
+            )
     elif review is not None:
         services.review = review
 
@@ -158,6 +178,9 @@ def _assemble_modules(
     if services.wardrobe is None:
         logger.info("衣橱服务不可用，推荐编排继续使用契约占位实现")
         return
+    if stylist is None and services.settings.recommendation_backend == "model":
+        from app.tangruibin.model_stylist import build_model_stylist
+        stylist = build_model_stylist(services.settings, images=services.images)
     if stylist is None and services.settings.review_scenario_stylist:
         from app.tangruibin.adapters import FixedReviewStylist, RuleBasedStylist
 
@@ -168,6 +191,9 @@ def _assemble_modules(
 
         recommendation_service = register_recommendation(services, stylist=stylist)
         if recommendation_service is not None:
+            if services.settings.context_backend == "model":
+                from app.tangruibin.context import build_model_context_compressor
+                recommendation_service.compressor = build_model_context_compressor(services.settings)
             services.handlers["recommendation"] = "tangruibin"
             from app.guozijun.ports import ReviewPortAdapter
             from app.tangruibin.integrations import PlanningRecommendationStylist

@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import logging
 import os
@@ -29,12 +30,15 @@ if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
 from fastapi.testclient import TestClient  # noqa: E402
+from PIL import Image  # noqa: E402
 
 from app.core.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.shared.models import RecommendationDraft  # noqa: E402
 
-JPEG = b"\xff\xd8\xff\xe0" + b"0" * 128 + b"\xff\xd9"
+_jpeg_buffer = io.BytesIO()
+Image.new("RGB", (64, 64), (75, 110, 150)).save(_jpeg_buffer, format="JPEG")
+JPEG = _jpeg_buffer.getvalue()
 
 PASSED = 0
 FAILED = 0
