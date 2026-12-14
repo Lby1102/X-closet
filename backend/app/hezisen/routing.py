@@ -6,8 +6,9 @@
 
 实现策略：
     1. 优先调用文本模型分类并从句子里抽取参数（city / date / scene / outfit_id）；
-    2. 未配置密钥、调用失败或返回无法解析时，回退到关键词规则——保证演示与单测
-       在离线环境也能跑通，且与骨架占位行为逐字一致；
+    2. 未配置密钥、调用失败或返回无法解析时，回退到关键词规则——**并且同时用
+       :mod:`app.hezisen.nlu` 从中文句子里抽取城市/日期/场景**，避免离线时明明
+       说清了条件仍被反复追问（这是本机演示与评审环境的主要短板）；
     3. 无论走哪条路，都用同一套「必填项检查 + 补问文案」收敛输出，保证 02 的
        返回结构稳定。
 """
@@ -19,10 +20,11 @@ import logging
 from typing import Any, Awaitable, Callable
 
 from pydantic import BaseModel, ValidationError
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.core.config import Settings
+from app.hezisen import nlu
 from app.hezisen.llm import chat_text, extract_json_object
 from app.shared.models import (
     AssistantAction,
@@ -42,7 +44,11 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
-#: 关键词回退规则：顺序即优先级。与骨架占位实现保持一致，行为不漂移。
+#: 多日规划没提行李件数时的默认值（短途常见量，避免为一个默认值反复补问）。
+_DEFAULT_MAX_ITEMS = 5
+
+#: 关键词回退规则。命中位置最靠前的优先（同位置取更长的词），因此
+#: 「面试穿什么」会判成 *推荐* 而不是被「试穿」误伤。
 _KEYWORDS: tuple[tuple[str, AssistantAction], ...] = (
     ("试穿", AssistantAction.tryon),
     ("规划", AssistantAction.plan),
@@ -51,7 +57,16 @@ _KEYWORDS: tuple[tuple[str, AssistantAction], ...] = (
     ("旅行", AssistantAction.plan),
     ("推荐", AssistantAction.recommend),
     ("穿什么", AssistantAction.recommend),
+    ("穿啥", AssistantAction.recommend),
+    ("怎么穿", AssistantAction.recommend),
     ("搭配", AssistantAction.recommend),
+    ("穿搭", AssistantAction.recommend),
+    ("面试", AssistantAction.recommend),
+    ("见客户", AssistantAction.recommend),
+    ("开会", AssistantAction.recommend),
+    ("上班", AssistantAction.recommend),
+    ("逛街", AssistantAction.recommend),
+    ("约会", AssistantAction.recommend),
     ("衣橱", AssistantAction.wardrobe),
     ("入库", AssistantAction.wardrobe),
     ("录入", AssistantAction.wardrobe),
@@ -62,8 +77,8 @@ _LABELS: dict[str, str] = {
     "date": "日期",
     "scene": "场景",
     "outfit_id": "想试穿哪套搭配",
-    "person_image_id": "已上传的人像图片 ID",
-    "garment_id": "想试穿的上衣 ID",
+    "person_image_id": "你的照片",
+    "garment_id": "想试穿的单品",
     "days": "每天的日期和穿搭场景",
     "max_items": "行李件数上限",
 }
@@ -103,11 +118,21 @@ Classifier = Callable[
 
 
 def keyword_action(text: str) -> AssistantAction:
-    """关键词规则分类。模型不可用时的回退，也用于校验模型结果是否离谱。"""
+    """关键词规则分类。模型不可用时的回退，也用于校验模型结果是否离谱。
+
+    取**最靠前**命中的关键词；同一位置取更长的词。这样「面试穿什么」（推荐）
+    不会被「试穿」当成试穿，「规划出差的穿搭」也会正确落到多日规划。
+    """
+    lowered = str(text or "").casefold()
+    best: tuple[int, int, AssistantAction] | None = None
     for keyword, candidate in _KEYWORDS:
-        if keyword in text:
-            return candidate
-    return AssistantAction.clarify
+        index = lowered.find(keyword)
+        if index < 0:
+            continue
+        rank = (index, -len(keyword), candidate)
+        if best is None or (rank[0], rank[1]) < (best[0], best[1]):
+            best = rank
+    return best[2] if best is not None else AssistantAction.clarify
 
 
 def _parse_prediction(raw: str) -> _Prediction:
@@ -129,9 +154,16 @@ async def classify(
     context: AssistantContext | None,
     settings: Settings,
 ) -> tuple[AssistantAction, dict[str, Any]]:
-    """模型分类 + 参数抽取；任何失败都回退关键词规则，不把 500 抛给前端。"""
+    """模型分类 + 参数抽取；任何失败都回退关键词规则，不把 500 抛给前端。
+
+    规则兜底也会把句子里的城市/日期/场景抽出来（``app.hezisen.nlu``），
+    因此「明天上海通勤穿什么」在**没有模型密钥**的机器上同样能直接出发推荐，
+    而不是被追问「请问城市、日期、场景是？」。
+    """
+    rule_args = nlu.extract_arguments(text)
+
     if settings.route_keyword_only or not settings.text_api_key:
-        return keyword_action(text), {}
+        return keyword_action(text), rule_args
 
     try:
         raw = await chat_text(
@@ -142,14 +174,19 @@ async def classify(
         prediction = _parse_prediction(raw)
     except Exception as exc:  # noqa: BLE001 - 模型侧任何异常都回退
         logger.info("意图路由模型调用失败，回退关键词规则：%s", exc)
-        return keyword_action(text), {}
+        return keyword_action(text), rule_args
 
     # 模型说看不懂，但关键词能命中 → 信任更稳的关键词
     if prediction.action is AssistantAction.clarify:
         fallback = keyword_action(text)
         if fallback is not AssistantAction.clarify:
-            return fallback, {}
-    return prediction.action, dict(prediction.arguments or {})
+            return fallback, rule_args
+    model_args = dict(prediction.arguments or {})
+    # 模型漏抽的参数用规则补上；模型给出的值优先。
+    for key, value in rule_args.items():
+        if model_args.get(key) in (None, ""):
+            model_args[key] = value
+    return prediction.action, model_args
 
 
 def _merged_context(
@@ -185,11 +222,46 @@ def missing_fields_for(action: AssistantAction, ctx: dict[str, Any]) -> list[str
     return missing
 
 
-def question_for(action: AssistantAction, missing: list[str]) -> str:
-    """生成补问文案（02：question 为 null 表示无需补问）。"""
+def question_for(
+    action: AssistantAction,
+    missing: list[str],
+    known: dict[str, Any] | None = None,
+) -> str:
+    """生成补问文案（02：question 为 null 表示无需补问）。
+
+    只问还缺的字段；已经说清的部分先复述一遍，避免「明明说了还被追问」。
+    """
     if missing:
-        return "请问" + "、".join(_LABELS.get(m, m) for m in missing) + "是？"
+        labels = "、".join(_LABELS.get(item, item) for item in missing)
+        if known:
+            filled = [
+                _LABELS.get(key, key)
+                for key, value in known.items()
+                if value not in (None, "") and key in _LABELS and key not in missing
+            ]
+            if filled:
+                return f"已记下{'、'.join(filled)}，请再告诉我{labels}。"
+        return f"请问{labels}是？"
     return "你想让我做什么：看衣橱、推荐搭配、试穿，还是做多日规划？"
+
+
+def _consecutive_days(
+    start: Any, scene: Any, duration: Any, *, limit: int = 7
+) -> list[dict[str, str]]:
+    """把「起始日期 + 场景 + 时长」铺成 ``days`` 数组（02：1 至 7 项）。"""
+    try:
+        first = datetime.fromisoformat(str(start)).date()
+    except ValueError:
+        return [{"date": str(start), "scene": str(scene)}]
+    try:
+        count = int(duration) if duration is not None else 1
+    except (TypeError, ValueError):
+        count = 1
+    count = max(1, min(count, limit))
+    return [
+        {"date": (first + timedelta(days=offset)).isoformat(), "scene": str(scene)}
+        for offset in range(count)
+    ]
 
 
 async def route(
@@ -202,17 +274,39 @@ async def route(
     cls = classifier or classify
     action, model_args = await cls(payload.text, payload.context, settings)
     ctx = _merged_context(model_args, payload.context)
-    missing = missing_fields_for(action, ctx)
+    # 规则兜底：注入的分类器或模型没给出的参数，再用中文句式抽一次。
+    for key, value in nlu.extract_arguments(payload.text).items():
+        if ctx.get(key) in (None, ""):
+            ctx[key] = value
 
-    if action is AssistantAction.plan and ctx.get("days"):
-        missing = [key for key in missing if key != "date"]
+    # 用户把城市、日期、场景都说全了、却没说做什么 → 当成「要推荐」，不再追问一次。
+    if action is AssistantAction.clarify and all(
+        ctx.get(key) not in (None, "") for key in ("city", "date", "scene")
+    ):
+        action = AssistantAction.recommend
+
+    # 补问文案里只复述用户／模型真的说过的字段，不把默认值算成「已记下」。
+    known_fields = dict(ctx)
+    duration_days = ctx.pop("duration_days", None)
+    if action is AssistantAction.plan and duration_days and not ctx.get("date"):
+        # 「去杭州出差三天」没说哪天出发：从今天开始算，不为此再问一轮。
+        ctx["date"] = datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
+
+    missing = missing_fields_for(action, ctx)
+    if action is AssistantAction.plan:
+        if ctx.get("days"):
+            missing = [key for key in missing if key != "date"]
+        elif ctx.get("date") and ctx.get("scene"):
+            # 「去杭州出差三天」：按抽到的时长铺成连续几天，同场景。
+            ctx["days"] = _consecutive_days(ctx["date"], ctx["scene"], duration_days)
+        # 件数上限是「软偏好」：用户没提就按常规短途默认 5 件，不为了一个默认值补问。
+        if "max_items" not in ctx:
+            ctx["max_items"] = _DEFAULT_MAX_ITEMS
     target = {
         AssistantAction.recommend: RecommendationCreateRequest,
         AssistantAction.plan: PlanCreateRequest,
         AssistantAction.tryon: TryOnCreateRequest,
     }.get(action)
-    if action is AssistantAction.plan and "days" not in ctx and ctx.get("date") and ctx.get("scene"):
-        ctx["days"] = [{"date": ctx["date"], "scene": ctx["scene"]}]
     if target is not None:
         request_fields = {key: value for key, value in ctx.items() if key in target.model_fields}
         try:
@@ -220,20 +314,25 @@ async def route(
         except ValidationError as exc:
             missing.extend(str(item["loc"][0]) for item in exc.errors() if item["loc"])
             missing = list(dict.fromkeys(missing))
+    # 「日期」与「每天的日期和场景」是同一件事，别在一条补问里问两遍。
+    if "days" in missing and ({"date", "scene"} & set(missing)):
+        missing = [key for key in missing if key != "days"]
 
     if action is AssistantAction.clarify or missing:
         return AssistantRouteResponse(
             action=AssistantAction.clarify,
             arguments={},
             missing_fields=missing,
-            question=question_for(action, missing),
+            question=question_for(action, missing, known_fields),
         )
 
     arguments: dict[str, Any] = {"text": payload.text}
     arguments.update(ctx)
-    # 模型抽取的其它参数（reference_image_id / request 等）一并带给目标接口
+    # 模型抽取的其它参数（reference_image_id / request 等）一并带给目标接口；
+    # ``duration_days`` 只在路由内部用来铺 days，不属于任何目标接口的字段。
+    arguments.pop("duration_days", None)
     for key, value in model_args.items():
-        if key not in arguments and value not in (None, ""):
+        if key not in arguments and key != "duration_days" and value not in (None, ""):
             arguments[key] = value
     return AssistantRouteResponse(
         action=action,
