@@ -1,0 +1,467 @@
+{
+  "date": "2026-12-14",
+  "credits": "Images: Amazon.com (ABO, CC BY 4.0) and Alexey Grigorev et al. (Clothing Dataset, CC0 1.0). Backgrounds removed; photos resized.",
+  "ABO_dataset": "Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora (Amazon.com), Jasmine Collins and Jitendra Malik (UC Berkeley)",
+  "items": [
+    {
+      "id": "T1",
+      "name": "藏青短袖 Polo",
+      "tags": {
+        "category": "top",
+        "color": "藏青色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "casual",
+          "classic"
+        ]
+      },
+      "basis": "短袖、翻领、短门襟；深色休闲款。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "1c0db814-f31c-42e6-a00c-0b18a819bef6",
+        "label": "Polo",
+        "sender_id": "182",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/1c0db814-f31c-42e6-a00c-0b18a819bef6.jpg"
+      },
+      "original_sha256": "3998872c1b72e58620193f161085d7e471e717fd07acebb14e34772fcfdbe836",
+      "original_size": [
+        400,
+        534
+      ],
+      "photo_sha256": "5ce2c32a866a339911827d5dd15a58c65cbba2199d0cbd0c06bba4fcefc03c91"
+    },
+    {
+      "id": "T2",
+      "name": "蓝色长袖衬衫",
+      "tags": {
+        "category": "top",
+        "color": "蓝色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "commute",
+          "classic"
+        ]
+      },
+      "basis": "翻领和整排纽扣，颜色鲜明，可用于日常通勤。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "bb2ba16e-a2e0-4f5b-b9bd-e541cd3ad37a",
+        "label": "Shirt",
+        "sender_id": "164",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/bb2ba16e-a2e0-4f5b-b9bd-e541cd3ad37a.jpg"
+      },
+      "original_sha256": "d37104602fae387b4b40d4493c3898e1a5d5334cf8111e819208ca702e4d4709",
+      "original_size": [
+        533,
+        400
+      ],
+      "photo_sha256": "6f9298412ed6864382acf30e16cfee0f196a2243c1e1d785d802e81c9cbff1db"
+    },
+    {
+      "id": "T3",
+      "name": "白色翻领衬衫",
+      "tags": {
+        "category": "top",
+        "color": "白色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "business",
+          "formal"
+        ]
+      },
+      "basis": "暖光下偏象牙白，尖领、长袖、没有明显印花。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "363e32eb-7548-4d71-aea6-c8b6a0cbb9a2",
+        "label": "Shirt",
+        "sender_id": "262",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/363e32eb-7548-4d71-aea6-c8b6a0cbb9a2.jpg"
+      },
+      "original_sha256": "a644865552a27ac8fb010a06a26d26ce939be8f9c0e26eb1fa3c97eddaf68174",
+      "original_size": [
+        400,
+        533
+      ],
+      "photo_sha256": "a8131edb336cb8612e010521a9aeb79d266c8717abe4106015fad80db8031860"
+    },
+    {
+      "id": "T4",
+      "name": "墨绿长袖衬衫",
+      "tags": {
+        "category": "top",
+        "color": "绿色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "minimal"
+        ]
+      },
+      "basis": "深绿色，正面没有大图案或大面积装饰。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "eeb46eea-df36-498d-8178-0039ef4f2a28",
+        "label": "Shirt",
+        "sender_id": "50",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/eeb46eea-df36-498d-8178-0039ef4f2a28.jpg"
+      },
+      "original_sha256": "d9272a5ab2849a6e568f28cab75184d07dd97d0deac2ac29cf2af3dd3abbc26a",
+      "original_size": [
+        533,
+        400
+      ],
+      "photo_sha256": "da7bf0c0185b8b8add5fd0ac62a9663d41b3392b15fbdf10b33b43689e438117"
+    },
+    {
+      "id": "T5",
+      "name": "棕米条纹短袖",
+      "tags": {
+        "category": "top",
+        "color": "棕色",
+        "pattern": "striped",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "casual"
+        ]
+      },
+      "basis": "圆领、短袖，棕色和米色相间；单色字段不能表示第二种色。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "a9894b31-1487-46e2-9a87-c831058b4798",
+        "label": "T-Shirt",
+        "sender_id": "103",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/a9894b31-1487-46e2-9a87-c831058b4798.jpg"
+      },
+      "original_sha256": "29935414440e8020af0512886dfc3be6f907ddee79ddd69565355f43dafc5303",
+      "original_size": [
+        400,
+        533
+      ],
+      "photo_sha256": "53b12f5376bbbcfe299c226afc19ef2954c544296eaafd9961b5e6b78ff50032"
+    },
+    {
+      "id": "B1",
+      "name": "浅蓝水洗牛仔裤",
+      "tags": {
+        "category": "bottom",
+        "color": "蓝色",
+        "pattern": null,
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "casual"
+        ]
+      },
+      "basis": "水洗及褪色效果、牛仔袋形，按休闲裤标注。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "1c9a6bc0-d29e-4e2b-8d00-d19e4d77a380",
+        "label": "Pants",
+        "sender_id": "164",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/1c9a6bc0-d29e-4e2b-8d00-d19e4d77a380.jpg"
+      },
+      "original_sha256": "46e1402587566188a9c348a7f5df11913af21885d184267e29a6ed968d699fdf",
+      "original_size": [
+        400,
+        533
+      ],
+      "photo_sha256": "100aebfb31c22788d1c6579e8ef522124d66978872ce778c92f60e2878aba593"
+    },
+    {
+      "id": "B2",
+      "name": "灰色长裤",
+      "tags": {
+        "category": "bottom",
+        "color": "灰色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "commute",
+          "classic"
+        ]
+      },
+      "basis": "灰色，直筒轮廓，有明显中缝，按通勤裤标注。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "e360d7df-90fc-4de0-bc17-e8924cbe7222",
+        "label": "Pants",
+        "sender_id": "78",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/e360d7df-90fc-4de0-bc17-e8924cbe7222.jpg"
+      },
+      "original_sha256": "b0d3016948e610f3c08d238cdc2f8b3c2f7d169fa98ba2908682ac7d759366ac",
+      "original_size": [
+        400,
+        533
+      ],
+      "photo_sha256": "92520cfd36771e127d36ec849aefae6b6437af0070cc857dd4ffc4ae0d9d59c2"
+    },
+    {
+      "id": "B3",
+      "name": "藏青直筒长裤",
+      "tags": {
+        "category": "bottom",
+        "color": "藏青色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "business",
+          "classic"
+        ]
+      },
+      "basis": "接近黑色的深色长裤，裤腿平直，无破洞；主观归为商务休闲，不确认是西裤。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "ee1376ab-f0e2-488e-ae2a-1154b070a500",
+        "label": "Pants",
+        "sender_id": "150",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/ee1376ab-f0e2-488e-ae2a-1154b070a500.jpg"
+      },
+      "original_sha256": "5f08595324df99263d7d3a44941194908197ab873c60c3f0d601f5e2a732f265",
+      "original_size": [
+        400,
+        533
+      ],
+      "photo_sha256": "ea514895de12c7f5563bc3073db78659b06e91a276bdfc761719dc5495fa5762"
+    },
+    {
+      "id": "B4",
+      "name": "浅色长裤",
+      "tags": {
+        "category": "bottom",
+        "color": "白色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "minimal"
+        ]
+      },
+      "basis": "浅灰白、装饰少、裤腿平直，单色简约。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "735b2cb6-8cd8-4103-8e8e-85888a6acb71",
+        "label": "Pants",
+        "sender_id": "78",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/735b2cb6-8cd8-4103-8e8e-85888a6acb71.jpg"
+      },
+      "original_sha256": "fa8bfd052078dca60d8c4c402f3a41fc27aa749b4f27f8148f1af146e60a69e9",
+      "original_size": [
+        400,
+        533
+      ],
+      "photo_sha256": "ef87697b24897fa010ba43c869b474cbd210f02806a79106c6098d6a3fb5340a"
+    },
+    {
+      "id": "S1",
+      "name": "白色低帮板鞋",
+      "tags": {
+        "category": "shoes",
+        "color": "白色",
+        "pattern": null,
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "casual",
+          "minimal"
+        ]
+      },
+      "basis": "系带，低帮，有深色细底边，整体以白色为主。",
+      "source": {
+        "dataset": "Amazon Berkeley Objects",
+        "license": "CC BY 4.0",
+        "credit": "Amazon.com",
+        "image_id": "715AhvOEe4L",
+        "url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/original/8b/8b100bbe.jpg",
+        "item_id": "B07914BSLG",
+        "title": "Amazon Brand - Symbol Men's White Sneakers-11 UK/India (46 EU) (AZ-YS-187 C)"
+      },
+      "original_sha256": "60b96155c02064ae817ef037cc0323d537d1fb30aae2d0c46043a08a0e734fbb",
+      "original_size": [
+        2560,
+        2560
+      ],
+      "photo_sha256": "a3370d1631ac32a4d979d36ca70547e82182d86f51aa25695b25cdd04894116c"
+    },
+    {
+      "id": "S2",
+      "name": "棕色乐福鞋",
+      "tags": {
+        "category": "shoes",
+        "color": "棕色",
+        "pattern": null,
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "commute",
+          "classic"
+        ]
+      },
+      "basis": "棕色、低跟、无鞋带，介于正式和休闲之间。",
+      "source": {
+        "dataset": "Amazon Berkeley Objects",
+        "license": "CC BY 4.0",
+        "credit": "Amazon.com",
+        "image_id": "71kE0ihplPL",
+        "url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/original/cd/cd870277.jpg",
+        "item_id": "B0846BTJ34",
+        "title": "Stanton Men's Brown Loafers-8 UK (42 EU) (9 US) (FK/YT1893/BRW)"
+      },
+      "original_sha256": "44b91780a07ab15d73deb85c37f0855963ff3361503f5eb4f736c69248800f78",
+      "original_size": [
+        2000,
+        2000
+      ],
+      "photo_sha256": "f194fe75cb78651261d4416ccbb9e5a85399308627e17d7e2a81e4b4d5381c38"
+    },
+    {
+      "id": "S3",
+      "name": "黑色系带皮鞋",
+      "tags": {
+        "category": "shoes",
+        "color": "黑色",
+        "pattern": null,
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "business",
+          "formal"
+        ]
+      },
+      "basis": "黑色系带、低跟，原商品名称为正装鞋。",
+      "source": {
+        "dataset": "Amazon Berkeley Objects",
+        "license": "CC BY 4.0",
+        "credit": "Amazon.com",
+        "image_id": "715Q4uySlWL",
+        "url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/original/12/120249ec.jpg",
+        "item_id": "B084MZ4HYV",
+        "title": "Burwood Men's Black Leather Formal Shoes-6 UK (40 EU) (BW 397)"
+      },
+      "original_sha256": "f7696ef661cb855634eeb2450dfb6b5e92473881098893f4e8a6f1e19ebf29e9",
+      "original_size": [
+        2000,
+        2000
+      ],
+      "photo_sha256": "53e5b2d14c2e3cb76fd4206e9def53b2a370797d2c203b2ec47dd59400e87ff5"
+    },
+    {
+      "id": "S4",
+      "name": "灰蓝跑鞋",
+      "tags": {
+        "category": "shoes",
+        "color": "灰色",
+        "pattern": null,
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "sporty"
+        ]
+      },
+      "basis": "灰白鞋面、蓝色鞋带；原商品名称为跑鞋，按主色灰标注。",
+      "source": {
+        "dataset": "Amazon Berkeley Objects",
+        "license": "CC BY 4.0",
+        "credit": "Amazon.com",
+        "image_id": "81P7VOnkRXL",
+        "url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/original/a5/a5ccc2a7.jpg",
+        "item_id": "B07TMNVPBN",
+        "title": "Amazon Brand - Symactive Men's Light Grey Running Shoes-9 UK (SYM-SS-036A)"
+      },
+      "original_sha256": "113b112ac2c13bae6b2ee2f59fab62803daa0edb51d9cf355933d9de31196577",
+      "original_size": [
+        2560,
+        1754
+      ],
+      "photo_sha256": "dd7dba86c77ecd5a504bbd04a3aab6027acc693c85ce3e66f3e9ceaba4a49671"
+    },
+    {
+      "id": "O1",
+      "name": "灰格双排扣西装",
+      "tags": {
+        "category": "outerwear",
+        "color": "灰色",
+        "pattern": "plaid",
+        "fit": null,
+        "warmth": null,
+        "style_tags": [
+          "business",
+          "commute"
+        ]
+      },
+      "basis": "翻领，双排扣，有细格纹。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "ce9e9c65-8521-40d8-b37d-8a5129f6b361",
+        "label": "Blazer",
+        "sender_id": "126",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/ce9e9c65-8521-40d8-b37d-8a5129f6b361.jpg"
+      },
+      "original_sha256": "945a6068d719ca7be2fa49b84546557c25a7f507cac51947647cf799a22ae46b",
+      "original_size": [
+        400,
+        533
+      ],
+      "photo_sha256": "58776fb317a3cad449a35c1bcdff5596df6c10c7beab81f16564b03e66f0e454"
+    },
+    {
+      "id": "O2",
+      "name": "蓝色绗缝外套",
+      "tags": {
+        "category": "outerwear",
+        "color": "蓝色",
+        "pattern": "solid",
+        "fit": null,
+        "warmth": "warm",
+        "style_tags": [
+          "casual",
+          "sporty"
+        ]
+      },
+      "basis": "绗缝分格、蓬松外形，暂按保暖类，未测面料、填充物或保温值。",
+      "source": {
+        "dataset": "Clothing Dataset",
+        "license": "CC0 1.0",
+        "credit": "Alexey Grigorev and contributors",
+        "image_id": "2057e208-3431-4fc7-91e6-b1b5dee502fb",
+        "label": "Outwear",
+        "sender_id": "164",
+        "url": "https://github.com/alexeygrigorev/clothing-dataset/blob/7ed86a9cc56763b6acb35e41cb35184e43a5d218/images/2057e208-3431-4fc7-91e6-b1b5dee502fb.jpg"
+      },
+      "original_sha256": "fefc4d707770b41c568dcb140dae3546b90ab078c8638baeda7cc0072274aa13",
+      "original_size": [
+        533,
+        400
+      ],
+      "photo_sha256": "ce3e7d127ecb9e6d744725108dfa4aecd834369ca7e4304ae6bb1531358517d0"
+    }
+  ]
+}

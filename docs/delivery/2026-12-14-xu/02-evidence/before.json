@@ -1,0 +1,79 @@
+{
+  "origin": "http://127.0.0.1:5184",
+  "mode": "hot",
+  "logs": [
+    {
+      "name": "wardrobe",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 16,
+      "heading": "我的衣橱",
+      "bottom": 574
+    },
+    {
+      "name": "preferences",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 1,
+      "heading": "风格偏好",
+      "bottom": 501
+    },
+    {
+      "name": "route",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 1,
+      "heading": "一句话找功能",
+      "bottom": 533
+    },
+    {
+      "name": "recommendation",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 4,
+      "heading": "穿搭推荐",
+      "bottom": 756
+    },
+    {
+      "name": "compare",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 2,
+      "heading": "虚拟试穿",
+      "bottom": 805
+    },
+    {
+      "name": "tryon",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 5,
+      "heading": "虚拟试穿",
+      "bottom": 726
+    },
+    {
+      "name": "feedback",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 7,
+      "heading": "搭配反馈",
+      "bottom": 780
+    },
+    {
+      "name": "planning",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 15,
+      "heading": "多日规划",
+      "bottom": 1206
+    }
+  ],
+  "errors": []
+}

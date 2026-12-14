@@ -1,0 +1,49 @@
+{
+  "review_date": "2026-12-14",
+  "archive": "XCloset-Xu-20261214.zip",
+  "patch_base": "bef5c59e9b95d74c57a7a6c5e44c42551c2f6cbe",
+  "candidate_tree": "ab47ad53e5dba6f20b819feab6d44e575ae9c4b9",
+  "candidate_tree_verified": true,
+  "candidate_backend": {
+    "passed": 496,
+    "skipped": 12,
+    "subtests_passed": 10,
+    "seconds": 88.19,
+    "configuration": "isolated SQLite, inline jobs, fixed hot weather, existing local CLIP cache, no project API keys",
+    "earlier_non_clip_environment": "495 passed, 12 skipped, 1 failed because real CLIP text dependency was unavailable; complete rerun in CLIP environment passed"
+  },
+  "candidate_frontend": {
+    "build": "passed",
+    "playwright_passed": 39,
+    "seconds": 28.0,
+    "limitations": "request-intercept tests, not real paid-model end-to-end validation"
+  },
+  "accepted_runtime": {
+    "commit": "6c0b7f64e6616f5a762602c1a6a1232e228b21ce",
+    "files_from_candidate": ["backend/app/guozijun/weather.py", "backend/tests/test_weather.py"],
+    "backend_passed": 449,
+    "backend_skipped": 12,
+    "subtests_passed": 10,
+    "seconds": 55.14,
+    "live_weather_evidence": "final-weather-verification.json",
+    "scope": "weather correctness and error handling, without candidate frontend, fallback, planning or outfit-scope changes"
+  },
+  "decision": "accept isolated weather correction and attributed historical materials; retain remaining candidate features as exploration",
+  "review_findings": [
+    {
+      "area": "candidate visual-review fallback",
+      "location": "backend/app/tangruibin/services.py; backend/app/integration/model_review.py",
+      "finding": "invalid visual-review output including unknown garment IDs can become MODEL_RESPONSE_INVALID and then rule-only acceptance; explicit visual rejection must not be confused with unavailable review"
+    },
+    {
+      "area": "candidate planning model calls",
+      "location": "backend/app/tangruibin/integrations.py",
+      "finding": "daily planning calls stylist directly and does not inherit ordinary recommendation fallback budget"
+    },
+    {
+      "area": "candidate outfit scope",
+      "location": "backend/app/tryon/service.py",
+      "finding": "prototype requires exactly top, bottom and shoes; cold-weather outfits including outerwear do not meet its scope"
+    }
+  ]
+}

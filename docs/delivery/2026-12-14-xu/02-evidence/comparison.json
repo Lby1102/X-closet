@@ -1,0 +1,859 @@
+{
+  "date": "2026-12-14",
+  "scope": "Existing Edge receipts, not a new app or model run. Counts include repeated views, not subjective ratings.",
+  "runs": [
+    {
+      "source": "browser.json",
+      "sha256": "2abe4dae1677bd741e4f7c9054089418d3737e7264630c7bdd0013936cd8319c",
+      "submitted": 15,
+      "saved": 14,
+      "denied": 1,
+      "views": 28,
+      "uniqueLooks": 21,
+      "uniqueItems": 15,
+      "images": 90,
+      "avgFirstRenderedMs": 159,
+      "businessAllTagged": {
+        "matched": 2,
+        "total": 6
+      },
+      "greenTops": {
+        "matched": 1,
+        "total": 2
+      }
+    },
+    {
+      "source": "rules/browser.json",
+      "sha256": "695fdc205208d9672cdeb3709b71a0977a8b85bb6c2a715b2c523b87182c4ddf",
+      "submitted": 15,
+      "saved": 14,
+      "denied": 1,
+      "views": 25,
+      "uniqueLooks": 18,
+      "uniqueItems": 15,
+      "images": 80,
+      "avgFirstRenderedMs": 194,
+      "businessAllTagged": {
+        "matched": 3,
+        "total": 3
+      },
+      "greenTops": {
+        "matched": 2,
+        "total": 2
+      }
+    },
+    {
+      "source": "after/browser.json",
+      "sha256": "ebbc1b3c66349297b85b6772773aefea3d8665b2bf955f686b213096c1632f53",
+      "submitted": 15,
+      "saved": 14,
+      "denied": 1,
+      "views": 25,
+      "uniqueLooks": 18,
+      "uniqueItems": 15,
+      "images": 80,
+      "avgFirstRenderedMs": 175,
+      "businessAllTagged": {
+        "matched": 3,
+        "total": 3
+      },
+      "greenTops": {
+        "matched": 2,
+        "total": 2
+      }
+    }
+  ],
+  "verifiedCaptureHashes": 150,
+  "verifiedPhotoPairs": 15,
+  "matchedInputs": true,
+  "intermediateAndFinalOutfitIdsMatch": true,
+  "pairs": [
+    {
+      "name": "hot-casual",
+      "mode": "hot",
+      "input": {
+        "scene": "casual",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T1",
+          "B1",
+          "S1"
+        ],
+        [
+          "T5",
+          "B4",
+          "S1"
+        ]
+      ],
+      "after": [
+        [
+          "T1",
+          "B1",
+          "S1"
+        ],
+        [
+          "T5",
+          "B4",
+          "S1"
+        ]
+      ],
+      "beforeId": "req_6df2d5e5d7424d91",
+      "afterId": "req_f7ae181986ff40c8",
+      "changed": false,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-casual-no-navy",
+      "mode": "hot",
+      "input": {
+        "scene": "casual",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "不要藏青色",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T5",
+          "B1",
+          "S1"
+        ],
+        [
+          "T4",
+          "B4",
+          "S1"
+        ]
+      ],
+      "after": [
+        [
+          "T5",
+          "B1",
+          "S1"
+        ],
+        [
+          "T4",
+          "B4",
+          "S1"
+        ]
+      ],
+      "beforeId": "req_1ffa500f381a4ed1",
+      "afterId": "req_1275466d69c44fb8",
+      "changed": false,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-casual-no-blue",
+      "mode": "hot",
+      "input": {
+        "scene": "casual",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "不要蓝色",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T1",
+          "B4",
+          "S1"
+        ],
+        [
+          "T5",
+          "B2",
+          "S1"
+        ]
+      ],
+      "after": [
+        [
+          "T1",
+          "B4",
+          "S1"
+        ],
+        [
+          "T5",
+          "B2",
+          "S1"
+        ]
+      ],
+      "beforeId": "req_e8c514af28f94ee5",
+      "afterId": "req_7d0c2cdeb72c4412",
+      "changed": false,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-commute",
+      "mode": "hot",
+      "input": {
+        "scene": "commute",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T2",
+          "B2",
+          "S2"
+        ],
+        [
+          "T4",
+          "B4",
+          "S2"
+        ]
+      ],
+      "after": [
+        [
+          "T2",
+          "B2",
+          "S2"
+        ],
+        [
+          "T4",
+          "B4",
+          "S2"
+        ]
+      ],
+      "beforeId": "req_578321b080c345ab",
+      "afterId": "req_c39917e16a7b45c3",
+      "changed": false,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-commute-no-blue",
+      "mode": "hot",
+      "input": {
+        "scene": "commute",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "不要蓝色",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T4",
+          "B2",
+          "S2"
+        ],
+        [
+          "T1",
+          "B4",
+          "S2"
+        ]
+      ],
+      "after": [
+        [
+          "T4",
+          "B2",
+          "S2"
+        ],
+        [
+          "T1",
+          "B4",
+          "S2"
+        ]
+      ],
+      "beforeId": "req_50554eaea6f84c93",
+      "afterId": "req_8fc160dfc8ba4961",
+      "changed": false,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-business",
+      "mode": "hot",
+      "input": {
+        "scene": "business",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T3",
+          "B3",
+          "S3"
+        ],
+        [
+          "T1",
+          "B2",
+          "S3"
+        ]
+      ],
+      "after": [
+        [
+          "T3",
+          "B3",
+          "S3"
+        ]
+      ],
+      "beforeId": "req_32cb250f59cf44b8",
+      "afterId": "req_bd82d1ad3c1b4d2a",
+      "changed": true,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-denied",
+      "mode": "hot",
+      "input": {
+        "scene": "business",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "不要蓝色、灰色、藏青色和白色",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [],
+      "after": [],
+      "beforeId": "req_f32770e7c8f54825",
+      "afterId": "req_cfc537d14035470b",
+      "changed": false,
+      "status": "NO_VALID_OUTFIT"
+    },
+    {
+      "name": "hot-commute-text",
+      "mode": "hot",
+      "input": {
+        "scene": "commute",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "我喜欢休闲风格",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T2",
+          "B2",
+          "S2"
+        ],
+        [
+          "T4",
+          "B4",
+          "S2"
+        ]
+      ],
+      "after": [
+        [
+          "T1",
+          "B1",
+          "S1"
+        ],
+        [
+          "T5",
+          "B2",
+          "S1"
+        ]
+      ],
+      "beforeId": "req_dfa80376d78b47ba",
+      "afterId": "req_1775684b2a554984",
+      "changed": true,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-commute-pref",
+      "mode": "hot",
+      "input": {
+        "scene": "commute",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [
+          "休闲"
+        ],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T1",
+          "B1",
+          "S1"
+        ],
+        [
+          "T5",
+          "B2",
+          "S1"
+        ]
+      ],
+      "after": [
+        [
+          "T1",
+          "B1",
+          "S1"
+        ],
+        [
+          "T5",
+          "B2",
+          "S1"
+        ]
+      ],
+      "beforeId": "req_491b8cc06a3e4ae5",
+      "afterId": "req_de12ebdbf9224e03",
+      "changed": false,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-business-pref",
+      "mode": "hot",
+      "input": {
+        "scene": "business",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [
+          "休闲"
+        ],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T1",
+          "B1",
+          "S1"
+        ],
+        [
+          "T5",
+          "B3",
+          "S1"
+        ]
+      ],
+      "after": [
+        [
+          "T3",
+          "B3",
+          "S3"
+        ]
+      ],
+      "beforeId": "req_e3ff5fcecced47ce",
+      "afterId": "req_923b3563f2104634",
+      "changed": true,
+      "status": "succeeded"
+    },
+    {
+      "name": "rain-casual",
+      "mode": "rain",
+      "input": {
+        "scene": "casual",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T1",
+          "B1",
+          "S1",
+          "O2"
+        ],
+        [
+          "T5",
+          "B4",
+          "S1",
+          "O2"
+        ]
+      ],
+      "after": [
+        [
+          "T1",
+          "B1",
+          "S1",
+          "O2"
+        ],
+        [
+          "T5",
+          "B4",
+          "S1",
+          "O2"
+        ]
+      ],
+      "beforeId": "req_0372708fc9474cc9",
+      "afterId": "req_0160a5b5b12a4c99",
+      "changed": false,
+      "status": "succeeded"
+    },
+    {
+      "name": "rain-commute",
+      "mode": "rain",
+      "input": {
+        "scene": "commute",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T2",
+          "B2",
+          "S2",
+          "O1"
+        ],
+        [
+          "T4",
+          "B4",
+          "S2",
+          "O1"
+        ]
+      ],
+      "after": [
+        [
+          "T2",
+          "B2",
+          "S2",
+          "O2"
+        ],
+        [
+          "T4",
+          "B4",
+          "S2",
+          "O2"
+        ]
+      ],
+      "beforeId": "req_09477d47a27f4b45",
+      "afterId": "req_2e76d58618f146b4",
+      "changed": true,
+      "status": "succeeded"
+    },
+    {
+      "name": "rain-business",
+      "mode": "rain",
+      "input": {
+        "scene": "business",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T3",
+          "B3",
+          "S3",
+          "O1"
+        ],
+        [
+          "T1",
+          "B2",
+          "S3",
+          "O1"
+        ]
+      ],
+      "after": [
+        [
+          "T3",
+          "B3",
+          "S3",
+          "O1"
+        ]
+      ],
+      "beforeId": "req_bc8295873911488e",
+      "afterId": "req_d220e54bbb5049b5",
+      "changed": true,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-commute-green",
+      "mode": "hot",
+      "input": {
+        "scene": "commute",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "想穿绿色上衣",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T2",
+          "B2",
+          "S2"
+        ],
+        [
+          "T4",
+          "B4",
+          "S2"
+        ]
+      ],
+      "after": [
+        [
+          "T4",
+          "B2",
+          "S2"
+        ],
+        [
+          "T4",
+          "B4",
+          "S2"
+        ]
+      ],
+      "beforeId": "req_304405ca735b49ab",
+      "afterId": "req_89ef21708c384d78",
+      "changed": true,
+      "status": "succeeded"
+    },
+    {
+      "name": "hot-casual-trim",
+      "mode": "hot",
+      "input": {
+        "scene": "casual",
+        "date": "2026-12-14",
+        "city": "上海",
+        "request": "不要蓝色、白色和藏青色",
+        "reference_image_id": null
+      },
+      "preferences": {
+        "liked_styles": [],
+        "avoid_tags": []
+      },
+      "before": [
+        [
+          "T5",
+          "B2",
+          "S4"
+        ],
+        [
+          "T4",
+          "B2",
+          "S4"
+        ]
+      ],
+      "after": [
+        [
+          "T5",
+          "B2",
+          "S4"
+        ],
+        [
+          "T4",
+          "B2",
+          "S4"
+        ]
+      ],
+      "beforeId": "req_e73c446f85474fd0",
+      "afterId": "req_6c46315cff784dcf",
+      "changed": false,
+      "status": "succeeded"
+    }
+  ],
+  "planning": [
+    {
+      "id": "req_2ef68b5c8bcf4544",
+      "job_id": "job_bca3e6a937ff",
+      "timezone": "Asia/Shanghai",
+      "localDate": "2026-12-14",
+      "duplicateBlocked": true,
+      "max": 5,
+      "packing": [
+        "T1",
+        "B1",
+        "S1",
+        "T5",
+        "B2"
+      ],
+      "daily": [
+        {
+          "date": "2026-12-14",
+          "ids": [
+            "T1",
+            "B1",
+            "S1"
+          ],
+          "reason": "casual、classic、casual风格组合；结合36℃天气选择衣物。"
+        },
+        {
+          "date": "2026-12-15",
+          "ids": [
+            "T5",
+            "B2",
+            "S1"
+          ],
+          "reason": "casual、commute风格组合；结合36℃天气选择衣物。"
+        },
+        {
+          "date": "2026-12-16",
+          "ids": [
+            "T1",
+            "B1",
+            "S1"
+          ],
+          "reason": "casual、classic、casual风格组合；结合36℃天气选择衣物。"
+        }
+      ],
+      "checked": 1,
+      "cleared": true
+    },
+    {
+      "id": "req_70148069a6204169",
+      "job_id": "job_2c5b7a0d90e1",
+      "timezone": "Asia/Shanghai",
+      "localDate": "2026-12-14",
+      "duplicateBlocked": true,
+      "max": 5,
+      "warnings": [
+        "使用模拟天气，不是实时预报。出发前请核对天气。",
+        "跨日单品 9 件超过行李上限 5 件，已调整一次"
+      ],
+      "packing": [
+        "T2",
+        "B3",
+        "S3",
+        "T5",
+        "T3"
+      ],
+      "daily": [
+        {
+          "date": "2026-12-14",
+          "ids": [
+            "T2",
+            "B3",
+            "S3"
+          ],
+          "reason": "通勤选搭：蓝色上衣搭藏青色下装。上衣有通勤标签。体感 36℃，厚薄信息不全，请确认是否透气。"
+        },
+        {
+          "date": "2026-12-15",
+          "ids": [
+            "T5",
+            "B3",
+            "S3"
+          ],
+          "reason": "休闲选搭：棕色上衣搭藏青色下装。上衣符合你偏好的休闲风格。体感 36℃，厚薄信息不全，请确认是否透气。"
+        },
+        {
+          "date": "2026-12-16",
+          "ids": [
+            "T3",
+            "B3",
+            "S3"
+          ],
+          "reason": "商务选搭：白色上衣搭藏青色下装。每件都有商务或正式标签，本次优先满足场合要求。体感 36℃，厚薄信息不全，请确认是否透气。"
+        }
+      ],
+      "checked": 1,
+      "cleared": true
+    }
+  ],
+  "figures": [
+    {
+      "file": "business-comparison.png",
+      "sha256": "2efa8fcf5ab4ca35726be05dd47b0c29f5fef2d8c7ab91833a4826188bac48bf",
+      "sources": [
+        {
+          "file": "hot-business-pref.png",
+          "sha256": "b05b610f4973429b628265c5aa2543d5337c10e20a083e5d9b69463aaeed8a08",
+          "cropTopPx": 0
+        },
+        {
+          "file": "after/hot-business-pref.png",
+          "sha256": "eb5af529296e01d38d78229d833db10e335877108df5ecce65f81f8662b31555",
+          "cropTopPx": 0
+        }
+      ]
+    },
+    {
+      "file": "green-comparison.png",
+      "sha256": "90cd28b47eb3c1e383b075886eb06f4b78870084f159c42ac7bd7bcc18df440f",
+      "sources": [
+        {
+          "file": "after/hot-commute.png",
+          "sha256": "fbf3ce5dc099e9e24ce72ad2ef081a1775a7f1515c212d19497bb147df58d6e3",
+          "cropTopPx": 0
+        },
+        {
+          "file": "after/hot-commute-green.png",
+          "sha256": "9518db90b09aa2849b6a0e6a2031b426aed03d288734b50187daed9bb2755fce",
+          "cropTopPx": 0
+        }
+      ]
+    },
+    {
+      "file": "packing-comparison.png",
+      "sha256": "2ba7aaaa6e0095aeea433df3f9e1a600907ff736b2d32460e0f9b107fab445d5",
+      "sources": [
+        {
+          "file": "first-flow/plan.png",
+          "sha256": "4dd5faf4c41727803ec7e01b3f81fffa2131cf52fc1027fe5a22993e66a21dab",
+          "cropTopPx": 704
+        },
+        {
+          "file": "flow/plan.png",
+          "sha256": "e9c441799689cfb2c5e9eb5d5bab498ea781ede8970be3312fbbbd6c1a7df8c0",
+          "cropTopPx": 704
+        }
+      ]
+    },
+    {
+      "file": "wardrobe-comparison.png",
+      "sha256": "16fa8eabbd7e8f623ad55f64b08d011ccee320ea56a42ead930a8b9378ecaafd",
+      "sources": [
+        {
+          "file": "before-ui/wardrobe.png",
+          "sha256": "d474c8d12fe21d1c3f4b1a264bb16bd170b599595bffeb0b3895f7f2d4b86164",
+          "cropTopPx": 0
+        },
+        {
+          "file": "ui/wardrobe.png",
+          "sha256": "9670291204a9ca5801e4f6995468b6f2f630fbc178263f54c936d5b4ad790aab",
+          "cropTopPx": 0
+        }
+      ]
+    }
+  ]
+}
