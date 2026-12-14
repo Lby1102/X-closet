@@ -16,7 +16,7 @@
 - [商务规则改进](02-evidence/business-comparison.png)：同输入不同规则版本；合计 2/6 → 3/3，同时备选减少。
 - [规划改进对照](02-evidence/packing-comparison.png)及[候选规划页面](02-evidence/1280-planning.png)：历史候选结果，不是正式运行版本截图。
 - [衣物来源与标签](03-wardrobe/照片来源与标签.md)、[素材清单](03-wardrobe/manifest.json)及 `03-wardrobe/photos/`：15 件实物图，可在独立测试用户中按标签重新入库，不会随拉取代码自动进入数据库。
-- [文件校验值](file-checksums.json)：所归档原始文件的大小与 SHA-256。
+- [文件校验值](file-checksums.json)：`bytes`/`sha256` 对应仓库中Git对象的内容；`source_size_bytes`/`source_sha256` 对应宇飞原交付文件。文本换行规范化可能使两者不同，图片内容不变。
 - [整合评审回执](integration-review.json)：候选与最终运行版本的独立测试结果及未采用原因。
 - [最终天气联网回执](final-weather-verification.json)：主助手在冻结运行版本上重新查询的三条预报及未知城市错误，和宇飞历史天气回执分开保存。
 

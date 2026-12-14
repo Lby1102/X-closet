@@ -2,166 +2,232 @@
   {
     "file": "02-evidence/green-comparison.png",
     "bytes": 277254,
-    "sha256": "90cd28b47eb3c1e383b075886eb06f4b78870084f159c42ac7bd7bcc18df440f"
+    "sha256": "90cd28b47eb3c1e383b075886eb06f4b78870084f159c42ac7bd7bcc18df440f",
+    "source_sha256": "90cd28b47eb3c1e383b075886eb06f4b78870084f159c42ac7bd7bcc18df440f",
+    "source_size_bytes": 277254
   },
   {
     "file": "02-evidence/business-comparison.png",
     "bytes": 364535,
-    "sha256": "2efa8fcf5ab4ca35726be05dd47b0c29f5fef2d8c7ab91833a4826188bac48bf"
+    "sha256": "2efa8fcf5ab4ca35726be05dd47b0c29f5fef2d8c7ab91833a4826188bac48bf",
+    "source_sha256": "2efa8fcf5ab4ca35726be05dd47b0c29f5fef2d8c7ab91833a4826188bac48bf",
+    "source_size_bytes": 364535
   },
   {
     "file": "02-evidence/packing-comparison.png",
     "bytes": 240399,
-    "sha256": "2ba7aaaa6e0095aeea433df3f9e1a600907ff736b2d32460e0f9b107fab445d5"
+    "sha256": "2ba7aaaa6e0095aeea433df3f9e1a600907ff736b2d32460e0f9b107fab445d5",
+    "source_sha256": "2ba7aaaa6e0095aeea433df3f9e1a600907ff736b2d32460e0f9b107fab445d5",
+    "source_size_bytes": 240399
   },
   {
     "file": "02-evidence/wardrobe-comparison.png",
     "bytes": 424210,
-    "sha256": "16fa8eabbd7e8f623ad55f64b08d011ccee320ea56a42ead930a8b9378ecaafd"
+    "sha256": "16fa8eabbd7e8f623ad55f64b08d011ccee320ea56a42ead930a8b9378ecaafd",
+    "source_sha256": "16fa8eabbd7e8f623ad55f64b08d011ccee320ea56a42ead930a8b9378ecaafd",
+    "source_size_bytes": 424210
   },
   {
     "file": "02-evidence/1280-route.png",
     "bytes": 54066,
-    "sha256": "c9da594d94e9428c41d2c962bbaa7cdfe0b0bdc0878c3c3c2b057d4c9a195f39"
+    "sha256": "c9da594d94e9428c41d2c962bbaa7cdfe0b0bdc0878c3c3c2b057d4c9a195f39",
+    "source_sha256": "c9da594d94e9428c41d2c962bbaa7cdfe0b0bdc0878c3c3c2b057d4c9a195f39",
+    "source_size_bytes": 54066
   },
   {
     "file": "02-evidence/1280-recommendation.png",
     "bytes": 173612,
-    "sha256": "4def1a49946aff70b5a065fe8377552b51eca68ad83cf6717b374f203b589e94"
+    "sha256": "4def1a49946aff70b5a065fe8377552b51eca68ad83cf6717b374f203b589e94",
+    "source_sha256": "4def1a49946aff70b5a065fe8377552b51eca68ad83cf6717b374f203b589e94",
+    "source_size_bytes": 173612
   },
   {
     "file": "02-evidence/1280-planning.png",
     "bytes": 134518,
-    "sha256": "7ca3c808710c251e8632ce91a62b2cfc5d330e8b5177c01f308152c23b5fa496"
+    "sha256": "7ca3c808710c251e8632ce91a62b2cfc5d330e8b5177c01f308152c23b5fa496",
+    "source_sha256": "7ca3c808710c251e8632ce91a62b2cfc5d330e8b5177c01f308152c23b5fa496",
+    "source_size_bytes": 134518
   },
   {
     "file": "02-evidence/README.md",
     "bytes": 3564,
-    "sha256": "5ae96c08b203296450eede34e968fab93c2f237d60c5be003dd2653d2bb14f59"
+    "sha256": "5ae96c08b203296450eede34e968fab93c2f237d60c5be003dd2653d2bb14f59",
+    "source_sha256": "5ae96c08b203296450eede34e968fab93c2f237d60c5be003dd2653d2bb14f59",
+    "source_size_bytes": 3564
   },
   {
     "file": "02-evidence/comparison.json",
     "bytes": 17914,
-    "sha256": "c9d5ce075a2f14d6d0c48960a0220313ec3cd35a8fd9dbf636cc1d2256a055f8"
+    "sha256": "c9d5ce075a2f14d6d0c48960a0220313ec3cd35a8fd9dbf636cc1d2256a055f8",
+    "source_sha256": "c9d5ce075a2f14d6d0c48960a0220313ec3cd35a8fd9dbf636cc1d2256a055f8",
+    "source_size_bytes": 17914
   },
   {
     "file": "02-evidence/forecast-checks.json",
     "bytes": 1188,
-    "sha256": "ab81405765442c2d4bdc0f66481db6532007a2e8f2bde8a9df49ec3c2781dda6"
+    "sha256": "ab81405765442c2d4bdc0f66481db6532007a2e8f2bde8a9df49ec3c2781dda6",
+    "source_sha256": "ab81405765442c2d4bdc0f66481db6532007a2e8f2bde8a9df49ec3c2781dda6",
+    "source_size_bytes": 1188
   },
   {
     "file": "02-evidence/before.json",
     "bytes": 1500,
-    "sha256": "9561ddfb86adc925d6a3bec1f6cb2859be23dc876d27728fae003bc50c983cad"
+    "sha256": "9561ddfb86adc925d6a3bec1f6cb2859be23dc876d27728fae003bc50c983cad",
+    "source_sha256": "9561ddfb86adc925d6a3bec1f6cb2859be23dc876d27728fae003bc50c983cad",
+    "source_size_bytes": 1500
   },
   {
     "file": "02-evidence/after.json",
     "bytes": 5711,
-    "sha256": "4134030b09fbd3426df27561ebcff2f12dc2f409f5da6b1f59b24cbfda2dd67f"
+    "sha256": "4134030b09fbd3426df27561ebcff2f12dc2f409f5da6b1f59b24cbfda2dd67f",
+    "source_sha256": "4134030b09fbd3426df27561ebcff2f12dc2f409f5da6b1f59b24cbfda2dd67f",
+    "source_size_bytes": 5711
   },
   {
     "file": "03-wardrobe/ABO-README.md",
     "bytes": 4132,
-    "sha256": "3f42e33f6636704b5670b6a198b0403b2f885cebe459d9620f84e7323a61bc71"
+    "sha256": "3f42e33f6636704b5670b6a198b0403b2f885cebe459d9620f84e7323a61bc71",
+    "source_sha256": "3f42e33f6636704b5670b6a198b0403b2f885cebe459d9620f84e7323a61bc71",
+    "source_size_bytes": 4132
   },
   {
     "file": "03-wardrobe/Clothing-README.md",
     "bytes": 2305,
-    "sha256": "98f8432987467eec711cab5ba8f0a656ed5c39eff65d9e4dcbac572adc9cd6a3"
+    "sha256": "98f8432987467eec711cab5ba8f0a656ed5c39eff65d9e4dcbac572adc9cd6a3",
+    "source_sha256": "98f8432987467eec711cab5ba8f0a656ed5c39eff65d9e4dcbac572adc9cd6a3",
+    "source_size_bytes": 2305
   },
   {
     "file": "03-wardrobe/LICENSE-CC-BY-4.0.txt",
     "bytes": 14527,
-    "sha256": "419896aea50c15d6e40c5b4baf4bd346f78223b9a354c7357ad00262afdc08ec"
+    "sha256": "419896aea50c15d6e40c5b4baf4bd346f78223b9a354c7357ad00262afdc08ec",
+    "source_sha256": "419896aea50c15d6e40c5b4baf4bd346f78223b9a354c7357ad00262afdc08ec",
+    "source_size_bytes": 14527
   },
   {
     "file": "03-wardrobe/LICENSE-CC0-1.0.txt",
     "bytes": 7048,
-    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "source_sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "source_size_bytes": 7048
   },
   {
     "file": "03-wardrobe/manifest.json",
-    "bytes": 16252,
-    "sha256": "97335b8b4c47c199ea4821808203e8a9a061dcb34b9b8d38880258b78afe1184"
+    "bytes": 15785,
+    "sha256": "1156318974d2fc79ec2d5b65634bf2c9e1c17e647faf02c03f9e4e30fced0f1f",
+    "source_sha256": "97335b8b4c47c199ea4821808203e8a9a061dcb34b9b8d38880258b78afe1184",
+    "source_size_bytes": 16252
   },
   {
     "file": "03-wardrobe/照片来源与标签.md",
-    "bytes": 6805,
-    "sha256": "22e62658929a342f6074860246d033f826a2b6eb72dfcf6c00bfed11b165ce23"
+    "bytes": 6779,
+    "sha256": "4ce419a342a3a93bea95925567f158e58be83860ceae67c34f3b0c03021d1fff",
+    "source_sha256": "22e62658929a342f6074860246d033f826a2b6eb72dfcf6c00bfed11b165ce23",
+    "source_size_bytes": 6805
   },
   {
     "file": "03-wardrobe/photos/T1.png",
     "bytes": 181529,
-    "sha256": "5ce2c32a866a339911827d5dd15a58c65cbba2199d0cbd0c06bba4fcefc03c91"
+    "sha256": "5ce2c32a866a339911827d5dd15a58c65cbba2199d0cbd0c06bba4fcefc03c91",
+    "source_sha256": "5ce2c32a866a339911827d5dd15a58c65cbba2199d0cbd0c06bba4fcefc03c91",
+    "source_size_bytes": 181529
   },
   {
     "file": "03-wardrobe/photos/T2.png",
     "bytes": 283839,
-    "sha256": "6f9298412ed6864382acf30e16cfee0f196a2243c1e1d785d802e81c9cbff1db"
+    "sha256": "6f9298412ed6864382acf30e16cfee0f196a2243c1e1d785d802e81c9cbff1db",
+    "source_sha256": "6f9298412ed6864382acf30e16cfee0f196a2243c1e1d785d802e81c9cbff1db",
+    "source_size_bytes": 283839
   },
   {
     "file": "03-wardrobe/photos/T3.png",
     "bytes": 241769,
-    "sha256": "a8131edb336cb8612e010521a9aeb79d266c8717abe4106015fad80db8031860"
+    "sha256": "a8131edb336cb8612e010521a9aeb79d266c8717abe4106015fad80db8031860",
+    "source_sha256": "a8131edb336cb8612e010521a9aeb79d266c8717abe4106015fad80db8031860",
+    "source_size_bytes": 241769
   },
   {
     "file": "03-wardrobe/photos/T4.png",
     "bytes": 317370,
-    "sha256": "da7bf0c0185b8b8add5fd0ac62a9663d41b3392b15fbdf10b33b43689e438117"
+    "sha256": "da7bf0c0185b8b8add5fd0ac62a9663d41b3392b15fbdf10b33b43689e438117",
+    "source_sha256": "da7bf0c0185b8b8add5fd0ac62a9663d41b3392b15fbdf10b33b43689e438117",
+    "source_size_bytes": 317370
   },
   {
     "file": "03-wardrobe/photos/T5.png",
     "bytes": 336092,
-    "sha256": "53b12f5376bbbcfe299c226afc19ef2954c544296eaafd9961b5e6b78ff50032"
+    "sha256": "53b12f5376bbbcfe299c226afc19ef2954c544296eaafd9961b5e6b78ff50032",
+    "source_sha256": "53b12f5376bbbcfe299c226afc19ef2954c544296eaafd9961b5e6b78ff50032",
+    "source_size_bytes": 336092
   },
   {
     "file": "03-wardrobe/photos/B1.png",
     "bytes": 278444,
-    "sha256": "100aebfb31c22788d1c6579e8ef522124d66978872ce778c92f60e2878aba593"
+    "sha256": "100aebfb31c22788d1c6579e8ef522124d66978872ce778c92f60e2878aba593",
+    "source_sha256": "100aebfb31c22788d1c6579e8ef522124d66978872ce778c92f60e2878aba593",
+    "source_size_bytes": 278444
   },
   {
     "file": "03-wardrobe/photos/B2.png",
     "bytes": 151534,
-    "sha256": "92520cfd36771e127d36ec849aefae6b6437af0070cc857dd4ffc4ae0d9d59c2"
+    "sha256": "92520cfd36771e127d36ec849aefae6b6437af0070cc857dd4ffc4ae0d9d59c2",
+    "source_sha256": "92520cfd36771e127d36ec849aefae6b6437af0070cc857dd4ffc4ae0d9d59c2",
+    "source_size_bytes": 151534
   },
   {
     "file": "03-wardrobe/photos/B3.png",
     "bytes": 102335,
-    "sha256": "ea514895de12c7f5563bc3073db78659b06e91a276bdfc761719dc5495fa5762"
+    "sha256": "ea514895de12c7f5563bc3073db78659b06e91a276bdfc761719dc5495fa5762",
+    "source_sha256": "ea514895de12c7f5563bc3073db78659b06e91a276bdfc761719dc5495fa5762",
+    "source_size_bytes": 102335
   },
   {
     "file": "03-wardrobe/photos/B4.png",
     "bytes": 116217,
-    "sha256": "ef87697b24897fa010ba43c869b474cbd210f02806a79106c6098d6a3fb5340a"
+    "sha256": "ef87697b24897fa010ba43c869b474cbd210f02806a79106c6098d6a3fb5340a",
+    "source_sha256": "ef87697b24897fa010ba43c869b474cbd210f02806a79106c6098d6a3fb5340a",
+    "source_size_bytes": 116217
   },
   {
     "file": "03-wardrobe/photos/S1.png",
     "bytes": 206116,
-    "sha256": "a3370d1631ac32a4d979d36ca70547e82182d86f51aa25695b25cdd04894116c"
+    "sha256": "a3370d1631ac32a4d979d36ca70547e82182d86f51aa25695b25cdd04894116c",
+    "source_sha256": "a3370d1631ac32a4d979d36ca70547e82182d86f51aa25695b25cdd04894116c",
+    "source_size_bytes": 206116
   },
   {
     "file": "03-wardrobe/photos/S2.png",
     "bytes": 240157,
-    "sha256": "f194fe75cb78651261d4416ccbb9e5a85399308627e17d7e2a81e4b4d5381c38"
+    "sha256": "f194fe75cb78651261d4416ccbb9e5a85399308627e17d7e2a81e4b4d5381c38",
+    "source_sha256": "f194fe75cb78651261d4416ccbb9e5a85399308627e17d7e2a81e4b4d5381c38",
+    "source_size_bytes": 240157
   },
   {
     "file": "03-wardrobe/photos/S3.png",
     "bytes": 201201,
-    "sha256": "53e5b2d14c2e3cb76fd4206e9def53b2a370797d2c203b2ec47dd59400e87ff5"
+    "sha256": "53e5b2d14c2e3cb76fd4206e9def53b2a370797d2c203b2ec47dd59400e87ff5",
+    "source_sha256": "53e5b2d14c2e3cb76fd4206e9def53b2a370797d2c203b2ec47dd59400e87ff5",
+    "source_size_bytes": 201201
   },
   {
     "file": "03-wardrobe/photos/S4.png",
     "bytes": 362726,
-    "sha256": "dd7dba86c77ecd5a504bbd04a3aab6027acc693c85ce3e66f3e9ceaba4a49671"
+    "sha256": "dd7dba86c77ecd5a504bbd04a3aab6027acc693c85ce3e66f3e9ceaba4a49671",
+    "source_sha256": "dd7dba86c77ecd5a504bbd04a3aab6027acc693c85ce3e66f3e9ceaba4a49671",
+    "source_size_bytes": 362726
   },
   {
     "file": "03-wardrobe/photos/O1.png",
     "bytes": 388573,
-    "sha256": "58776fb317a3cad449a35c1bcdff5596df6c10c7beab81f16564b03e66f0e454"
+    "sha256": "58776fb317a3cad449a35c1bcdff5596df6c10c7beab81f16564b03e66f0e454",
+    "source_sha256": "58776fb317a3cad449a35c1bcdff5596df6c10c7beab81f16564b03e66f0e454",
+    "source_size_bytes": 388573
   },
   {
     "file": "03-wardrobe/photos/O2.png",
     "bytes": 342129,
-    "sha256": "ce3e7d127ecb9e6d744725108dfa4aecd834369ca7e4304ae6bb1531358517d0"
+    "sha256": "ce3e7d127ecb9e6d744725108dfa4aecd834369ca7e4304ae6bb1531358517d0",
+    "source_sha256": "ce3e7d127ecb9e6d744725108dfa4aecd834369ca7e4304ae6bb1531358517d0",
+    "source_size_bytes": 342129
   }
 ]
