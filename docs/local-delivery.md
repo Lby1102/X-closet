@@ -139,3 +139,38 @@ python scripts/acceptance_delivery.py --timeout 900 --real-tryon
 完整回执位于 `backend/runtime/delivery-acceptance/f04218163c024be08d3fa10231c520fa.json`，模型专项回执位于 `backend/runtime/delivery-private/model-choice-receipt.json`。这些运行时文件均被 Git 忽略。
 
 可共享的8张合成图片、衣物标签、推荐结果、三日规划及10项验收摘要保存在 [真实模型验收素材](../demo-data/relay-acceptance-20261213/README.md)，随代码提交。数据中的图片引用使用相对路径，原验收 ID 可用于核对记录，在其他数据库上传图片后使用新生成的 ID。
+
+## 本机真实模型（无需云端密钥）
+
+上面两节依赖项目所有者授权的中转站。没有密钥时，也可以用**本机模型**跑真实链路：
+
+```powershell
+# 1) 本机装 Ollama 并拉模型（只需一次）
+ollama pull qwen2.5:7b-instruct
+ollama pull qwen2.5vl:7b
+
+# 2) 套用预设（Ollama / LM Studio / 中转站三选一）
+copy backend\.env.local-model.example backend\.env
+
+# 3) 一条命令看「现在到底跑没跑真模型」
+cd backend
+python scripts\acceptance_models.py            # 能力矩阵 + 文本/视觉探针
+python scripts\acceptance_models.py --full     # 再加「上传→识别→入库→推荐」整条链路
+```
+
+`acceptance_models.py` 的判定有三档：`REAL_MODEL`（至少一条链路真的调用了模型并通过结构校验）、
+`OFFLINE_ONLY`（没有任何真实模型：离线演示合法，但不能代表项目完整能力）、`FAIL`（已配置但调用失败）。
+回执默认写到 `docs/delivery/model-acceptance/model-acceptance.json`，只记录配置指纹，不含密钥。
+
+前端的「服务状态」会按 `GET /healthz.capabilities` 显示当前是真实模型还是简化实现，不会无条件显示 Mock。
+
+## 优化项验收
+
+七项优化（中英标签匹配、真实模型、场景差异、前端视觉、自然语言理解、历史与页面状态、测试数据）的评估结论、
+改动说明与验证结果见 [docs/delivery/optimizations/README.md](delivery/optimizations/README.md)。
+
+```powershell
+cd backend
+python scripts\acceptance_optimizations.py     # 七项一键验收，回执写入 docs/delivery/optimizations/
+python scripts\seed_demo.py --user u_demo --persona office --reset   # 24 件真实感演示衣橱
+```
