@@ -5,6 +5,7 @@ import re
 from datetime import date
 
 from app.db.repositories import new_id
+from app.shared import wardrobe_lexicon as lexicon
 from app.tangruibin.adapters import (DemoProfile, DemoTrends, DemoWardrobe, DemoWeather, LocalReview,
                                      RuleBasedStylist, season_for)
 from app.tangruibin.context import compress
@@ -143,21 +144,19 @@ class RecommendationService:
     @staticmethod
     def _filter_garments(garments: list[Garment], weather: Weather, profile: Profile,
                          constraints: list[str] | None = None) -> list[Garment]:
-        avoids = [tag.casefold() for tag in profile.explicit.avoid_tags]
+        avoids = [tag.strip() for tag in profile.explicit.avoid_tags if str(tag).strip()]
         # Pull short, explicit avoid terms from the current text. The complete sentence remains
         # in compressed.constraints for the model/reviewer to interpret as well.
         for constraint in constraints or []:
             match = re.search(r"(?:不要(?:推荐|穿)?|别(?:推荐|穿)?|避免|不穿|不能穿|过敏|不喜欢)\s*([\u4e00-\u9fffA-Za-z0-9]{1,12})", constraint)
             if match:
-                avoids.append(match.group(1).casefold())
+                avoids.append(match.group(1).strip())
         result = []
         for garment in garments:
-            tags = [garment.tags.category, garment.tags.color, garment.tags.pattern or "",
-                    garment.tags.fit or "", *garment.tags.style_tags]
-            text = " ".join(tags).casefold()
-            if any(tag and tag in text for tag in avoids):
+            # 中英文同义标签（"白色" 与 "white"）视为同一个禁忌，避免漏过滤。
+            if avoids and lexicon.matches_any(lexicon.garment_surfaces(garment.tags), avoids):
                 continue
-            warmth = (garment.tags.warmth or "").casefold()
+            warmth = lexicon.normalize_tag(garment.tags.warmth or "")
             if weather.apparent_temp_c >= 28 and warmth == "warm":
                 continue
             if weather.apparent_temp_c < 8 and warmth == "light" and garment.tags.category in {"top", "outerwear"}:

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.guozijun.planning import filter_candidates_for_weather
+from app.shared import wardrobe_lexicon as lexicon
 from app.shared.models import RecommendationCreateRequest, RecommendationDraft, Scene
 from app.tangruibin.adapters import (
     MemoryProfileAdapter,
@@ -40,24 +41,14 @@ class PlanningRecommendationStylist:
         day_date = day.date
         scene = str(getattr(day.scene, "value", day.scene))
         allowed_ids = None if allowed is None else set(allowed)
-        blocked = [str(tag).casefold() for tag in avoid_tags if str(tag).strip()]
+        blocked = [str(tag).strip() for tag in avoid_tags if str(tag).strip()]
 
         eligible = []
         for garment in candidates:
             if allowed_ids is not None and garment.garment_id not in allowed_ids:
                 continue
-            garment_text = " ".join(
-                str(value)
-                for value in (
-                    garment.tags.category,
-                    garment.tags.color,
-                    garment.tags.pattern,
-                    garment.tags.fit,
-                    *(garment.tags.style_tags or []),
-                )
-                if value
-            ).casefold()
-            if any(tag in garment_text for tag in blocked):
+            # 中英文同义标签（"白色" / "white"）视为同一个禁忌。
+            if blocked and lexicon.matches_any(lexicon.garment_surfaces(garment.tags), blocked):
                 continue
             eligible.append(garment)
 
