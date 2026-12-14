@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from dataclasses import dataclass
 from datetime import date as DateType
 from typing import Any, Protocol
@@ -168,7 +169,7 @@ class WeatherService:
         if self.fixtures == "off":
             raise WeatherUnavailable("天气服务不可用（XCLOSET_WEATHER_FIXTURES=off）")
 
-        cache_key = f"weather:{name}:{day.isoformat()}"
+        cache_key = f"weather:{self.fixtures or 'live'}:{name}:{day.isoformat()}"
         cached = self.cache.get(cache_key)
         if cached:
             try:
@@ -237,12 +238,20 @@ class WeatherService:
                 "end_date": day.isoformat(),
             }
             response = await client.get(self.settings.forecast_url, params=params)
+            if response.status_code == 400:
+                raise WeatherUnavailable("无法查询该日期的预报，请选择近期日期。")
             response.raise_for_status()
-            daily = (response.json() or {}).get("daily") or {}
+            daily = response.json()["daily"]
+            if not isinstance(daily, dict) or daily.get("time") != [day.isoformat()]:
+                raise WeatherUnavailable("预报日期不匹配，请调整日期或稍后重试。")
+            rain = _daily_value(daily, "precipitation_probability_max")
+            wind = _daily_value(daily, "wind_speed_10m_max")
+            if not 0 <= rain <= 100 or wind < 0:
+                raise WeatherUnavailable("天气数据异常，请稍后重试。")
             return Weather(
-                apparent_temp_c=_first_float(daily.get("apparent_temperature_max")),
-                rain_probability=_first_int(daily.get("precipitation_probability_max")),
-                wind_kph=_first_float(daily.get("wind_speed_10m_max")),
+                apparent_temp_c=_daily_value(daily, "apparent_temperature_max"),
+                rain_probability=round(rain),
+                wind_kph=wind,
                 fetched_at=to_iso(),
                 city=city,
                 date=day,
@@ -250,9 +259,9 @@ class WeatherService:
         except WeatherUnavailable:
             raise
         except httpx.HTTPError as exc:
-            raise WeatherUnavailable(f"天气服务请求失败：{exc}") from exc
-        except (KeyError, IndexError, TypeError, ValueError) as exc:
-            raise WeatherUnavailable(f"天气响应无法解析：{exc}") from exc
+            raise WeatherUnavailable("天气服务暂时不可用，请稍后重试。") from exc
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+            raise WeatherUnavailable("天气数据无法解析，请稍后重试。") from exc
         finally:
             if owns_client:
                 await client.aclose()
@@ -278,7 +287,7 @@ class WeatherService:
                 response = await client.get(self.settings.geocode_url, params=params)
                 response.raise_for_status()
             except httpx.HTTPError as exc:
-                raise WeatherUnavailable(f"城市定位失败：{exc}") from exc
+                raise WeatherUnavailable("城市定位服务暂时不可用，请稍后重试。") from exc
             results = (response.json() or {}).get("results") or []
             if results:
                 item = results[0]
@@ -293,28 +302,16 @@ class WeatherService:
                     pass
                 return geo
 
-        # 定位不到就退回默认坐标（上海），保证演示不中断
-        logger.warning("城市 %s 定位失败，使用默认坐标", city)
-        return _Geo(
-            latitude=self.settings.default_latitude,
-            longitude=self.settings.default_longitude,
-            name=city,
-        )
+        raise WeatherUnavailable("未找到该城市，请核对城市名称。")
 
 
 # --------------------------------------------------------------------------- #
 # 解析助手
 # --------------------------------------------------------------------------- #
-def _first_float(values: Any, default: float = 20.0) -> float:
-    try:
-        first = values[0]  # type: ignore[index]
-    except (TypeError, KeyError, IndexError):
-        return default
-    if first is None:
-        return default
-    return float(first)
-
-
-def _first_int(values: Any, default: int = 0) -> int:
-    value = int(round(_first_float(values, float(default))))
-    return max(0, min(100, value))
+def _daily_value(daily: dict[str, Any], field: str) -> float:
+    values = daily.get(field)
+    if not isinstance(values, list) or len(values) != 1 or type(values[0]) not in (int, float):
+        raise WeatherUnavailable("当天预报不完整，请选择其他日期或稍后重试。")
+    if not math.isfinite(values[0]):
+        raise WeatherUnavailable("天气数据异常，请稍后重试。")
+    return float(values[0])

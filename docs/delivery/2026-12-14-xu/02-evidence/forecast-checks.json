@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-14",
+  "modes": {
+    "5182": "hot",
+    "5183": "rain",
+    "5184": "live",
+    "5187": "live"
+  },
+  "examples": [
+    "example-1366-2.png",
+    "example-1366-3.png",
+    "example-768-2.png",
+    "example-768-3.png",
+    "example-390-2.png",
+    "example-390-3.png",
+    "example-320-2.png",
+    "example-320-3.png"
+  ],
+  "sandbox": [
+    {
+      "city": "上海",
+      "date": "2026-12-14",
+      "job": "job_af9755181729",
+      "note": "Open-Meteo 预报 · 当日最高体感 6.1℃ · 最高降雨概率 100%"
+    },
+    {
+      "city": "北京",
+      "date": "2026-12-14",
+      "job": "job_cd2894f59c91",
+      "note": "Open-Meteo 预报 · 当日最高体感 -7.4℃ · 最高降雨概率 0%"
+    },
+    {
+      "city": "上海",
+      "date": "2026-12-15",
+      "job": "job_fb5ba95ae55c",
+      "note": "Open-Meteo 预报 · 当日最高体感 2.7℃ · 最高降雨概率 18%"
+    },
+    {
+      "city": "测试不存在的城市xqzz",
+      "date": "2026-12-14",
+      "job": "job_befc49a13b94",
+      "note": "未找到该城市，请核对城市名称。\nWEATHER_UNAVAILABLE · req_c5696b88649e40f3"
+    }
+  ],
+  "tryonPosts": 0,
+  "errors": []
+}

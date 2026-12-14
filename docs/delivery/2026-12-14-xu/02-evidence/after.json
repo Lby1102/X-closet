@@ -1,0 +1,295 @@
+{
+  "origin": "http://127.0.0.1:5184",
+  "mode": "hot",
+  "logs": [
+    {
+      "name": "wardrobe",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 16,
+      "heading": "我的衣橱",
+      "bottom": 469
+    },
+    {
+      "name": "wardrobe",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 16,
+      "heading": "我的衣橱",
+      "bottom": 574
+    },
+    {
+      "name": "wardrobe",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 16,
+      "heading": "我的衣橱",
+      "bottom": 1169
+    },
+    {
+      "name": "wardrobe",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 16,
+      "heading": "我的衣橱",
+      "bottom": 1113
+    },
+    {
+      "name": "preferences",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 1,
+      "heading": "风格偏好",
+      "bottom": 433
+    },
+    {
+      "name": "preferences",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 1,
+      "heading": "风格偏好",
+      "bottom": 501
+    },
+    {
+      "name": "preferences",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 1,
+      "heading": "风格偏好",
+      "bottom": 673
+    },
+    {
+      "name": "preferences",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 1,
+      "heading": "风格偏好",
+      "bottom": 707
+    },
+    {
+      "name": "route",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 1,
+      "heading": "一句话找功能",
+      "bottom": 557
+    },
+    {
+      "name": "route",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 1,
+      "heading": "一句话找功能",
+      "bottom": 626
+    },
+    {
+      "name": "route",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 1,
+      "heading": "一句话找功能",
+      "bottom": 845
+    },
+    {
+      "name": "route",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 1,
+      "heading": "一句话找功能",
+      "bottom": 892
+    },
+    {
+      "name": "recommendation",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 4,
+      "heading": "穿搭推荐",
+      "bottom": 643
+    },
+    {
+      "name": "recommendation",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 4,
+      "heading": "穿搭推荐",
+      "bottom": 779
+    },
+    {
+      "name": "recommendation",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 4,
+      "heading": "穿搭推荐",
+      "bottom": 1127
+    },
+    {
+      "name": "recommendation",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 4,
+      "heading": "穿搭推荐",
+      "bottom": 1215
+    },
+    {
+      "name": "compare",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 2,
+      "heading": "虚拟试穿",
+      "bottom": 691
+    },
+    {
+      "name": "compare",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 2,
+      "heading": "虚拟试穿",
+      "bottom": 949
+    },
+    {
+      "name": "compare",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 2,
+      "heading": "虚拟试穿",
+      "bottom": 763
+    },
+    {
+      "name": "compare",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 2,
+      "heading": "虚拟试穿",
+      "bottom": 710
+    },
+    {
+      "name": "tryon",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 5,
+      "heading": "虚拟试穿",
+      "bottom": 652
+    },
+    {
+      "name": "tryon",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 5,
+      "heading": "虚拟试穿",
+      "bottom": 809
+    },
+    {
+      "name": "tryon",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 5,
+      "heading": "虚拟试穿",
+      "bottom": 489
+    },
+    {
+      "name": "tryon",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 5,
+      "heading": "虚拟试穿",
+      "bottom": 464
+    },
+    {
+      "name": "feedback",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 7,
+      "heading": "搭配反馈",
+      "bottom": 240
+    },
+    {
+      "name": "feedback",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 7,
+      "heading": "搭配反馈",
+      "bottom": 309
+    },
+    {
+      "name": "feedback",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 7,
+      "heading": "搭配反馈",
+      "bottom": 286
+    },
+    {
+      "name": "feedback",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 7,
+      "heading": "搭配反馈",
+      "bottom": 284
+    },
+    {
+      "name": "planning",
+      "width": 1280,
+      "height": 720,
+      "scroll": 1280,
+      "images": 15,
+      "heading": "多日规划",
+      "bottom": 672
+    },
+    {
+      "name": "planning",
+      "width": 1920,
+      "height": 1080,
+      "scroll": 1920,
+      "images": 15,
+      "heading": "多日规划",
+      "bottom": 756
+    },
+    {
+      "name": "planning",
+      "width": 390,
+      "height": 844,
+      "scroll": 390,
+      "images": 15,
+      "heading": "多日规划",
+      "bottom": 2013
+    },
+    {
+      "name": "planning",
+      "width": 320,
+      "height": 740,
+      "scroll": 320,
+      "images": 15,
+      "heading": "多日规划",
+      "bottom": 2386
+    }
+  ],
+  "errors": []
+}

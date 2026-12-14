@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app.core.config import Settings
 from app.core.errors import WeatherUnavailable
-from app.guozijun.weather import FIXTURES, WeatherService
+from app.guozijun.weather import FIXTURES, MemoryCache, WeatherService
 
 DAY = date(2026, 11, 25)
 
@@ -69,7 +69,7 @@ class FixtureTests(unittest.TestCase):
 class LivePathTests(unittest.TestCase):
     """真实调用路径：用 MockTransport 假装 Open Meteo，验证字段映射与缓存命中。"""
 
-    def _service(self, *, fail: bool = False) -> tuple[WeatherService, list[str]]:
+    def _service(self, *, fail=False, unknown=False, daily=None) -> tuple[WeatherService, list[str]]:
         calls: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -77,6 +77,8 @@ class LivePathTests(unittest.TestCase):
             if fail:
                 return httpx.Response(503, json={"error": "boom"})
             if "geocoding" in str(request.url):
+                if unknown:
+                    return httpx.Response(200, json={})
                 return httpx.Response(
                     200,
                     json={
@@ -93,6 +95,7 @@ class LivePathTests(unittest.TestCase):
                         "apparent_temperature_max": [18.5],
                         "precipitation_probability_max": [30],
                         "wind_speed_10m_max": [12.0],
+                        **(daily or {}),
                     }
                 },
             )
@@ -136,6 +139,29 @@ class LivePathTests(unittest.TestCase):
 
     def test_cache_ttl_is_30_minutes(self):
         self.assertEqual(settings().weather_cache_ttl, 30 * 60)
+
+    def test_live_and_fixtures_never_share_snapshots(self):
+        cache = MemoryCache()
+        for mode in ('hot', 'rain'):
+            service = WeatherService(settings(weather_fixtures=mode), cache=cache)
+            self.assertEqual(run(service.get('上海', DAY)).apparent_temp_c, FIXTURES[mode]['apparent_temp_c'])
+        live, calls = self._service()
+        live.cache = cache
+        self.assertEqual(run(live.get('上海', DAY)).apparent_temp_c, 18.5)
+        self.assertEqual(len(calls), 2)
+
+    def test_missing_city_never_substitutes_shanghai(self):
+        service, calls = self._service(unknown=True)
+        with self.assertRaisesRegex(WeatherUnavailable, '未找到'):
+            run(service.get('未知城市', DAY))
+        self.assertTrue(all('geocoding' in url for url in calls))
+
+    def test_missing_or_mismatched_forecast_never_uses_defaults(self):
+        for daily in ({'time': ['2026-11-26']}, {'apparent_temperature_max': [None]},
+                      {'wind_speed_10m_max': []}, {'precipitation_probability_max': [101]}):
+            with self.subTest(daily=daily), self.assertRaises(WeatherUnavailable):
+                service, _ = self._service(daily=daily)
+                run(service.get('上海', DAY))
 
 
 class MultiDayTests(unittest.TestCase):

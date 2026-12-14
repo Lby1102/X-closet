@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-12-14T16:37:17.361503+08:00",
+  "runtime_commit": "6c0b7f64e6616f5a762602c1a6a1232e228b21ce",
+  "source": "Open-Meteo geocoding and forecast",
+  "mode": "live",
+  "interpretation": "Forecast daily maximum apparent temperature, precipitation probability and wind speed, not measured observations.",
+  "results": [
+    {"city": "Shanghai", "date": "2026-12-14", "status": "forecast", "apparent_temp_c": 6.1, "rain_probability": 100, "wind_kph": 19.8},
+    {"city": "Beijing", "date": "2026-12-14", "status": "forecast", "apparent_temp_c": -7.4, "rain_probability": 0, "wind_kph": 11.6},
+    {"city": "Shanghai", "date": "2026-12-15", "status": "forecast", "apparent_temp_c": 2.7, "rain_probability": 18, "wind_kph": 14.4},
+    {"city": "xcloset-nonexistent-city-8e2c", "date": "2026-12-14", "status": "error", "code": "WEATHER_UNAVAILABLE"}
+  ]
+}
