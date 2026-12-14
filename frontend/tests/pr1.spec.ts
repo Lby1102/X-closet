@@ -16,7 +16,7 @@ test('PR #1 独立 Mock：浏览器经同源代理从上传走到刷新回查', 
   await page.screenshot({ path: testInfo.outputPath('01-empty.png'), fullPage: true });
   await page.getByRole('button', { name: '用示例上衣' }).click();
   const color = page.getByLabel('颜色', { exact: true });
-  await expect(page.getByText('Mock 联调 · 未接入视觉模型')).toBeVisible();
+  await expect(page.getByText('简化识别 · 未接入视觉模型')).toBeVisible();
   await expect(color).toHaveValue('灰蓝'); // Check the automatic suggestion BEFORE any manual edits.
   await expect(color).toHaveAccessibleDescription(/照片像素估算/);
   await expect(page.getByLabel('类别')).toHaveValue('');
@@ -44,11 +44,13 @@ test('PR #1 独立 Mock：浏览器经同源代理从上传走到刷新回查', 
     style_tags: [],
   });
   await expect(page.getByRole('heading', { name: '雾蓝 · 上衣' })).toBeVisible();
-  await expect(page.getByText(item.garment_id, { exact: true })).toBeVisible();
+  // 界面里只展示可读的衣物描述，内部编号放在 data 属性上供自动化使用。
+  await expect(page.locator(`[data-garment-id="${item.garment_id}"]`)).toHaveCount(1);
+  await expect(page.getByText(item.garment_id, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('03-saved.png'), fullPage: true });
   await page.reload();
   await expect(page.getByRole('heading', { name: '雾蓝 · 上衣' })).toBeVisible();
-  await expect(page.getByText(item.garment_id, { exact: true })).toBeVisible();
+  await expect(page.locator(`[data-garment-id="${item.garment_id}"]`)).toHaveCount(1);
   expect(calls).toContain('POST /api/v1/images');
   expect(calls).toContain('POST /api/v1/garments:analyze');
   expect(calls.some((k) => k.startsWith('GET /api/v1/jobs/'))).toBe(true);

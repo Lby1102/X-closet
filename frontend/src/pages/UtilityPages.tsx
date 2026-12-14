@@ -8,10 +8,19 @@ import type {
   RouteResponse,
   TryOnResult,
 } from '../wardrobe';
-import { FeatureError, FallbackImage, Warnings } from '../components/FeaturePrimitives';
+import { FeatureError, FallbackImage, Warnings, garmentLabel } from '../components/FeaturePrimitives';
 import styles from '../styles/features.module.css';
 
-export function RoutingPage({
+const actionLabels: Record<RouteResponse['action'], string> = {
+  wardrobe: '入库衣物',
+  recommend: '生成推荐',
+  tryon: '虚拟试穿',
+  plan: '多日规划',
+  clarify: '还需要一点信息',
+};
+
+/** 「智能助手」：一句话说明需求，识别出动作与参数后跳到对应页面。 */
+export function AssistantPage({
   onNavigate,
 }: {
   onNavigate: (page: string, arguments_: Record<string, unknown>) => void;
@@ -19,6 +28,7 @@ export function RoutingPage({
   const [text, setText] = useState('');
   const [response, setResponse] = useState<RouteResponse | null>(null);
   const [error, setError] = useState<ApiErrorType | null>(null);
+  const [copied, setCopied] = useState('');
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), []);
   async function submit() {
@@ -26,6 +36,7 @@ export function RoutingPage({
     const current = new AbortController();
     ctrl.current = current;
     setError(null);
+    setResponse(null);
     try {
       const reply = await wardrobe.route({ text }, current.signal);
       if (!current.signal.aborted) setResponse(reply.data);
@@ -33,27 +44,31 @@ export function RoutingPage({
       if (!current.signal.aborted) setError(asError(cause));
     }
   }
-  const labels: Record<RouteResponse['action'], string> = {
-    wardrobe: '衣橱',
-    recommend: '推荐',
-    tryon: '试穿',
-    plan: '多日规划',
-    clarify: '需要补充信息',
-  };
+  const target =
+    response && response.action !== 'clarify'
+      ? response.action === 'recommend'
+        ? 'recommendation'
+        : response.action === 'plan'
+          ? 'planning'
+          : response.action === 'tryon'
+            ? 'tryon'
+            : 'wardrobe'
+      : null;
   return (
-    <section className="panel" aria-labelledby="route-title">
+    <section className="panel" aria-labelledby="assistant-title">
       <header className="panel-header">
         <div>
-          <p className="eyebrow">ASSISTANT / 路由入口</p>
-          <h2 id="route-title">说说你现在要做什么</h2>
+          <p className="eyebrow">智能助手</p>
+          <h2 id="assistant-title">说说你现在要做什么</h2>
         </div>
       </header>
-      <label className={styles.field}>
+      <p className={styles.muted}>说出城市、日期和场景即可，例如「明天上海见客户穿什么」。</p>
+      <label className={`${styles.field} ${styles.fieldSpaced}`}>
         需求
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="例如：帮我安排明天的通勤穿搭"
+          placeholder="例如：帮我安排去杭州出差三天的通勤穿搭"
         />
       </label>
       <div className={styles.actions}>
@@ -64,29 +79,43 @@ export function RoutingPage({
       {error && <FeatureError error={error} />}
       {response && (
         <div className={styles.notice}>
-          <p className={styles.routeAction}>{labels[response.action]}</p>
+          <p className={styles.routeAction}>{actionLabels[response.action]}</p>
           {response.question && <p>{response.question}</p>}
-          {response.missing_fields.length > 0 && <p>还需要：{response.missing_fields.join('、')}</p>}
-          {response.action !== 'clarify' && (
+          {response.missing_fields.length > 0 && (
+            <p className={styles.muted}>
+              还差：
+              {response.missing_fields
+                .map(
+                  (field) =>
+                    (
+                      ({
+                        city: '城市',
+                        date: '日期',
+                        scene: '场景',
+                        outfit_id: '想试穿的搭配',
+                        person_image_id: '你的照片',
+                        garment_id: '想试穿的单品',
+                        days: '每天的日期和场景',
+                        max_items: '行李件数上限',
+                      }) as Record<string, string>
+                    )[field] ?? field,
+                )
+                .join('、')}
+            </p>
+          )}
+          {target && (
             <button
               className="btn secondary small"
               type="button"
-              onClick={() =>
-                onNavigate(
-                  response.action === 'recommend'
-                    ? 'recommendation'
-                    : response.action === 'plan'
-                      ? 'planning'
-                      : response.action === 'tryon'
-                        ? 'tryon'
-                        : 'wardrobe',
-                  response.arguments,
-                )
-              }
+              onClick={() => {
+                onNavigate(target, response.arguments);
+                setCopied('已带入对应页面');
+              }}
             >
-              前往对应功能
+              带这些条件去{actionLabels[response.action]}
             </button>
           )}
+          {copied && <p className={styles.muted}>{copied}</p>}
         </div>
       )}
     </section>
@@ -116,11 +145,13 @@ export function TryOnPage({
   const jobId = useRef<string | null>(null);
   const personImageId = useRef<string | null>(null);
   useEffect(() => () => ctrl.current?.abort(), []);
+
   const selectedOutfit = outfits.find((outfit) => outfit.outfit_id === outfitId);
   const selectedGarments =
     selectedOutfit?.garment_ids
       .map((id) => garments.find((garment) => garment.garment_id === id))
       .filter((garment): garment is Garment => Boolean(garment)) ?? [];
+
   async function submit() {
     if (!person || !selectedOutfit || !garmentId) return;
     ctrl.current?.abort();
@@ -129,7 +160,7 @@ export function TryOnPage({
     setError(null);
     setResult(null);
     setWarnings([]);
-    setMessage('正在上传人像…');
+    setMessage('正在上传照片…');
     try {
       const validation = validatePhoto(person);
       if (validation) throw new ApiError(validation, 'INVALID_FILE', false);
@@ -152,24 +183,25 @@ export function TryOnPage({
       if (reply.data.status === 'failed') {
         const jobError = reply.data.error;
         throw new ApiError(
-          jobError?.message ?? '试穿任务失败。',
+          jobError?.message ?? '试穿任务失败，请稍后重试。',
           jobError?.code ?? 'TASK_FAILED',
           jobError?.retryable ?? false,
           reply.request_id,
         );
       }
-      setMessage('正在生成试穿结果…');
+      setMessage('正在生成试穿效果…');
       const final =
         reply.data.status === 'succeeded'
           ? reply.data
           : (
               await pollJob(reply.data.job_id, current.signal, (job) => {
                 setWarnings(job.warnings ?? []);
-                setMessage(job.stage || '正在生成试穿结果…');
+                setMessage(job.stage || '正在生成试穿效果…');
               })
             ).job;
       const data = resultAs<TryOnResult>(final);
-      if (!data?.image_url) throw new ApiError('试穿结果缺少图片。', 'INVALID_RESULT', false);
+      if (!data?.image_url)
+        throw new ApiError('这次没有生成图片，请换一套搭配再试。', 'INVALID_RESULT', false);
       setResult(data);
       setMessage('试穿已完成');
       jobId.current = null;
@@ -183,14 +215,16 @@ export function TryOnPage({
       }
     }
   }
+
   return (
     <section className="panel" aria-labelledby="tryon-title">
       <header className="panel-header">
         <div>
-          <p className="eyebrow">TRY-ON / 试穿</p>
+          <p className="eyebrow">试穿</p>
           <h2 id="tryon-title">用人像预览已保存搭配</h2>
         </div>
       </header>
+      {outfits.length === 0 && <p className={styles.notice}>还没有可试穿的搭配，先去「推荐」页生成一套。</p>}
       <div className={styles.formGrid}>
         <label className={styles.field}>
           本人照片
@@ -215,9 +249,17 @@ export function TryOnPage({
             }}
           >
             <option value="">选择搭配</option>
-            {outfits.map((outfit) => (
+            {outfits.map((outfit, index) => (
               <option key={outfit.outfit_id} value={outfit.outfit_id}>
-                {outfit.outfit_id}
+                方案 {String.fromCharCode(65 + index)}（
+                {outfit.garment_ids
+                  .map((id) => {
+                    const garment = garments.find((item) => item.garment_id === id);
+                    return garment ? garmentLabel(garment) : null;
+                  })
+                  .filter(Boolean)
+                  .join(' · ') || '搭配已变化'}
+                ）
               </option>
             ))}
           </select>
@@ -225,10 +267,10 @@ export function TryOnPage({
         <label className={styles.field}>
           试穿单品
           <select value={garmentId} onChange={(e) => setGarmentId(e.target.value)}>
-            <option value="">选择上衣或其他单品</option>
+            <option value="">选择单品</option>
             {selectedGarments.map((garment) => (
               <option key={garment.garment_id} value={garment.garment_id}>
-                {garment.tags.color} · {garment.garment_id}
+                {garmentLabel(garment)}
               </option>
             ))}
           </select>
@@ -244,22 +286,15 @@ export function TryOnPage({
           {message || '开始试穿'}
         </button>
       </div>
-      <p className={styles.notice}>
-        当前服务状态由健康信息和任务 warnings 标明。试穿 handler 可能仍为 Mock。
-      </p>
       {error && <FeatureError error={error} />}
       <Warnings warnings={warnings} />
-      {result && (
-        <>
-          <FallbackImage src={result.image_url} alt="试穿结果" />
-          <Warnings warnings={warnings} />
-        </>
-      )}
+      {result && <FallbackImage src={result.image_url} alt="试穿结果" />}
     </section>
   );
 }
 
-export function HealthCard() {
+/** 底部服务状态：用一句人话说明当前是真实模型还是演示实现。 */
+export function ServiceStatus() {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [error, setError] = useState<ApiErrorType | null>(null);
   useEffect(() => {
@@ -274,26 +309,35 @@ export function HealthCard() {
       });
     return () => ctrl.abort();
   }, []);
-  if (error) return <div className={`${styles.health} ${styles.muted}`}>健康信息不可用（{error.code}）</div>;
+  if (error)
+    return <div className={`${styles.health} ${styles.muted}`}>暂时读不到服务状态（{error.code}）</div>;
   if (!health)
     return (
       <div className={`${styles.health} ${styles.muted}`} role="status">
         正在读取服务状态…
       </div>
     );
-  const handlers = health.handlers ?? health.assembly ?? {};
-  const tryon =
-    Object.entries(handlers).find(([key]) => key.toLowerCase().includes('tryon'))?.[1] ?? '未报告';
-  const mock = /mock/i.test(String(tryon));
+
+  const capabilities = (health.capabilities ?? {}) as Record<string, unknown>;
+  const recognitionReal = capabilities.recognition === 'model';
+  const recommendationReal = capabilities.recommendation === 'model';
+  const tryon = String(capabilities.tryon ?? 'mock');
+  const tryonReal = tryon === 'relay' || tryon === 'fashn';
+  const labels = [
+    recognitionReal ? '真实识别模型' : '简化识别（未接入视觉模型）',
+    recommendationReal ? '真实推荐模型' : '规则推荐（未接入推荐模型）',
+    tryonReal ? '真实试穿服务' : '演示试穿',
+  ];
   return (
     <div className={styles.health}>
-      <p className={styles.eyebrow}>SERVICE / 健康信息</p>
+      <p className={styles.healthHead}>服务状态</p>
+      <p className={styles.muted}>{labels.join(' · ')}</p>
       <p className={styles.muted}>
-        状态：{String(health.status ?? '未知')} · 版本：{String(health.version ?? '未知')}
-      </p>
-      <p className={styles.muted}>
-        模型：{String(health.embedding?.model ?? '未报告')} · 试穿：{String(tryon)}
-        {mock ? '（Mock）' : ''}
+        <details>
+          <summary>技术信息</summary>
+          版本 {String(health.version ?? '未知')} · 向量模型 {String(health.embedding?.model ?? '未报告')} ·
+          任务队列 {String(health.job_backend ?? '未报告')}
+        </details>
       </p>
     </div>
   );

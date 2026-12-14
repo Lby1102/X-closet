@@ -17,8 +17,9 @@ export function ErrorBox({ error }: { error: ApiError }) {
     <div className="notice error" role="alert">
       <strong>{error.message}</strong>
       <small>
-        {error.code}
+        错误码 {error.code}
         {error.requestId && ` · ${error.requestId}`}
+        {error.retryable ? '，可以重试' : ''}
       </small>
     </div>
   );
@@ -83,9 +84,9 @@ function TagForm({
         <legend>核对衣物标签</legend>
         {suggestions.source === 'mock' && (
           <p className="notice mock-note">
-            <strong>Mock 联调 · 未接入视觉模型</strong>
+            <strong>简化识别 · 未接入视觉模型</strong>
             <br />
-            模拟标签不带入表单。请选择类别并核对颜色；其他标签选填。
+            这一版没有接入视觉模型，颜色由照片像素估算。请选择类别并核对颜色，其他标签选填。
           </p>
         )}
         <div className="field-pair">
@@ -282,7 +283,7 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
     >
       <header className="panel-header">
         <div>
-          <p className="eyebrow">01 / INTAKE</p>
+          <p className="eyebrow">入库</p>
           <h2 id="import-title">单品入库</h2>
         </div>
         <span className="section-icon">
@@ -333,7 +334,7 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
           >
             <SamplePrint />
             <h3>放入一张衣物照片</h3>
-            <p>拖到这里，或从设备中选择</p>
+            <p>拖到这里，或从相册、相机中选择</p>
             <div className="drop-actions">
               <button className="btn primary" type="button" onClick={() => input.current?.click()}>
                 <Icon name="plus" size={16} />
@@ -347,7 +348,7 @@ export function ImportPanel({ onSaved }: { onSaved: (garment: Garment, file: Fil
           </div>
           <p className="footnote">
             <span />
-            每张照片放一件衣物；请先核对颜色来源和标签，再确认入库。
+            一张照片对应一件衣物；核对标签后再确认入库。
           </p>
         </>
       ) : flow.kind === 'review' ? (

@@ -36,6 +36,7 @@ from app.core.errors import (
 from app.core.time import now_utc_naive
 from app.db.models import GarmentRow, OutfitRow, PlanRow, ProfileRow
 from app.guozijun.weather import WeatherService
+from app.shared import wardrobe_lexicon as lexicon
 from app.shared.models import Garment, Outfit, PlanDayResult, PlanResult, Tags, Weather
 
 __all__ = [
@@ -240,17 +241,10 @@ class RuleStylist:
 
 
 def _banned(garment: Garment, banned: set[str]) -> bool:
+    """禁忌命中判断：中英文同义标签（"白色" / "white"）同样算命中。"""
     if not banned:
         return False
-    haystack = {
-        str(garment.tags.color).lower(),
-        *[str(tag).lower() for tag in garment.tags.style_tags or []],
-    }
-    if garment.tags.pattern:
-        haystack.add(str(garment.tags.pattern).lower())
-    if garment.tags.fit:
-        haystack.add(str(garment.tags.fit).lower())
-    return bool(haystack & banned)
+    return lexicon.matches_any(lexicon.garment_surfaces(garment.tags), banned)
 
 
 def _pick(items: list[Garment], index: int) -> Garment | None:

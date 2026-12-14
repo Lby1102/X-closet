@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-12-14T12:37:27+0800",
+  "items": [
+    {
+      "item": "P2-7",
+      "title": "扩充真实服装测试数据",
+      "status": "PASS",
+      "evidence": {
+        "garments": 24,
+        "by_category": {
+          "top": 6,
+          "bottom": 5,
+          "dress": 3,
+          "shoes": 4,
+          "outerwear": 6
+        },
+        "personas": [
+          "campus",
+          "office",
+          "traveler"
+        ]
+      }
+    },
+    {
+      "item": "P0-1",
+      "title": "中英文颜色/风格标签匹配",
+      "status": "PASS",
+      "evidence": {
+        "synonym_pairs": 4,
+        "liked_preferences": [
+          "简约",
+          "minimal"
+        ],
+        "first_outfit_styles": [
+          "minimal",
+          "commute",
+          "简约",
+          "通勤",
+          "business",
+          "minimal",
+          "商务"
+        ]
+      }
+    },
+    {
+      "item": "P0-1b",
+      "title": "中文禁忌过滤英文标签单品",
+      "status": "PASS",
+      "evidence": {
+        "avoided_black_garments": 5
+      }
+    },
+    {
+      "item": "P1-3",
+      "title": "不同场景的推荐差异",
+      "status": "PASS",
+      "evidence": {
+        "distinct_outfits": 3,
+        "distinct_reasons": 3,
+        "sample": {
+          "commute": "通勤场景（体感 36℃、降雨 0%）｜优先利落、方便走动与久坐办公的简约单品：白色上衣（简约）、黑色下装（商务）",
+          "business": "商务场景（体感 36℃、降雨 0%）｜优先正式感与利落轮廓，避免过于休闲的单品：藏青上衣（商务）、黑色下装（商务）",
+          "casual": "休闲场景（体感 36℃、降雨 0%）｜优先放松舒适的日常单品，弱化正式感：灰色上衣（休闲）、灰色下装（休闲）"
+        }
+      }
+    },
+    {
+      "item": "P1-5",
+      "title": "改善自然语言理解",
+      "status": "PASS",
+      "evidence": {
+        "complete_request": {
+          "text": "明天上海见客户穿什么",
+          "city": "上海",
+          "date": "2026-12-15",
+          "scene": "business"
+        },
+        "partial_missing": [
+          "date"
+        ],
+        "plan_days": 3
+      }
+    },
+    {
+      "item": "P2-6",
+      "title": "推荐结果可回查（前端历史/页面状态由 Playwright 覆盖）",
+      "status": "PASS",
+      "evidence": {
+        "recommendation_id": "rec_827a6c22ba16",
+        "recaptured_outfits": 2
+      }
+    },
+    {
+      "item": "P0-2",
+      "title": "接入真实 AI 模型",
+      "status": "SKIP",
+      "evidence": {
+        "capabilities": {
+          "recognition": "heuristic",
+          "recommendation": "rule",
+          "context": "rule",
+          "visual_review": "off",
+          "trend_search": "filter",
+          "trend_extraction": "rule",
+          "tryon": "mock",
+          "intent_route": "rule"
+        },
+        "real_capabilities": [],
+        "hint": "未配置模型密钥：离线演示合法，但需用 .env.local-model.example 跑真实模型验收"
+      }
+    },
+    {
+      "item": "P1-4",
+      "title": "前端视觉效果",
+      "status": "PASS",
+      "evidence": {
+        "verified_by": "frontend/tests/optimization.spec.ts + npm run build + format:check",
+        "removes": "内部编号（garment_id/outfit_id）、技术术语（Mock/路由入口/错误码标签）"
+      }
+    }
+  ],
+  "verdict": "PASS",
+  "failed": []
+}

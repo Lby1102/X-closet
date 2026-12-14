@@ -1,58 +1,95 @@
 .featureGrid {
   display: grid;
-  gap: 22px;
-  margin-bottom: 48px;
+  gap: 20px;
+  margin-bottom: 56px;
 }
+
+/* 导航：一排胶囊，选中的那个是整页唯一的强调色。 */
 .tabs {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin: 4px 0 24px;
+  margin: 2px 0 26px;
 }
 .tab {
   border: 1px solid var(--line);
-  background: var(--card);
+  background: transparent;
   color: var(--ink);
-  padding: 10px 15px;
+  padding: 9px 15px;
   border-radius: 999px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 620;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
-.tabActive {
+.tab:hover {
+  border-color: #bcc4b0;
+  background: #fffdf7;
+}
+.tabActive,
+.tabActive:hover {
   background: var(--leaf);
-  color: #fffef6;
+  color: #fbf9f1;
   border-color: var(--leaf);
 }
+
 .formGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  margin-top: 18px;
 }
 .field {
   display: grid;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 12.5px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
 }
 .field input,
 .field select,
 .field textarea {
   border: 1px solid var(--line);
-  padding: 10px 11px;
+  padding: 10px 12px;
   color: var(--ink);
-  background: #fffef9;
+  background: #fffdf7;
   min-height: 42px;
+  font-size: 14px;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
+.field textarea {
+  min-height: 74px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.field input:hover,
+.field select:hover,
+.field textarea:hover {
+  border-color: #bcc4b0;
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 3px rgba(53, 83, 63, 0.14);
+}
+
 .fieldSpaced {
   margin-top: 14px;
 }
 .subsection {
   border-top: 1px solid var(--line);
-  margin-top: 22px;
-  padding-top: 20px;
+  margin-top: 26px;
+  padding-top: 22px;
 }
 .subsection h3 {
-  font-size: 18px;
+  font-size: 17px;
   margin-bottom: 6px;
 }
 .inspirationGrid {
@@ -68,65 +105,127 @@
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+  align-items: center;
   margin-top: 16px;
 }
+
+/* 搭配卡片：照片是主体，其余信息退到后面。 */
 .resultGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 14px;
-  margin-top: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
 }
 .outfitCard {
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px;
-  background: #fffef9;
+  border-radius: 14px;
+  padding: 15px;
+  background: #fffdf7;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.outfitHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.outfitBadge {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eef0e3;
+  color: var(--leaf);
+}
+.outfitCount {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .outfitImages {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin: 10px 0;
+}
+.outfitImages .imageFrame {
+  aspect-ratio: 1;
 }
 .imageFrame {
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 8px;
-  background: #edf0e6;
-  border: 1px solid #dce1d3;
+  border-radius: 10px;
+  background: #eef0e6;
+  border: 1px solid #e0e3d5;
+  padding: 0;
+  margin: 0;
+}
+button.imageFrame {
+  cursor: zoom-in;
+  transition: border-color 0.15s ease;
+}
+button.imageFrame:hover {
+  border-color: var(--leaf);
 }
 .imageFrame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
+.outfitSummary {
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.reason {
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #44544a;
+  border-left: 2px solid #d9dccb;
+  padding-left: 10px;
+}
+.outfitMeta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.outfitCard .actions {
+  margin-top: 2px;
+}
+
 .muted {
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 .notice {
   margin-top: 14px;
   padding: 11px 13px;
-  border-radius: 9px;
-  background: #eef3e6;
-  color: #435b43;
-  line-height: 1.55;
+  border-radius: 10px;
+  background: #eef1e4;
+  color: #3f5440;
+  line-height: 1.6;
+  font-size: 13.5px;
 }
 .error {
-  background: #fff0ed;
-  color: #8d3d32;
+  background: #fbeee8;
+  color: #8a4433;
 }
 .error small {
   display: block;
   margin-top: 4px;
+  font-size: 11.5px;
   font-family: ui-monospace, Consolas, monospace;
+  opacity: 0.8;
 }
 .warningList {
-  margin: 12px 0 0;
-  padding-left: 20px;
-  color: #765b2b;
+  margin: 14px 0 0;
+  padding-left: 18px;
+  color: #7a5c2a;
   font-size: 13px;
+  line-height: 1.65;
 }
 .inline {
   display: flex;
@@ -150,23 +249,117 @@
   grid-template-columns: 1fr 1fr auto;
   gap: 10px;
   align-items: end;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .routeAction {
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 700;
-  margin-top: 6px;
+  margin: 0 0 4px;
+  color: var(--leaf);
 }
+
+/* 最近推荐：一行一条，时间靠右。 */
+.history {
+  border-top: 1px solid var(--line);
+  margin-top: 26px;
+  padding-top: 18px;
+}
+.historyHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.historyHead h3 {
+  font-size: 15px;
+  font-weight: 680;
+}
+.history ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.history li button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  border: 1px solid transparent;
+  background: #f7f6ec;
+  border-radius: 9px;
+  padding: 9px 12px;
+  text-align: left;
+  color: var(--ink);
+  font-size: 13px;
+}
+.history li button:hover {
+  border-color: var(--line);
+  background: #fffdf7;
+}
+.history li strong {
+  font-weight: 680;
+  color: var(--leaf);
+  flex: none;
+}
+.history li span {
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history li time {
+  color: #8b9388;
+  font-size: 12px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
 .health {
   border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding-top: 14px;
+  margin-top: 26px;
+  padding-top: 16px;
+  display: grid;
+  gap: 4px;
 }
+.healthHead {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #78816f;
+}
+.health details {
+  display: inline;
+}
+.health summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.health details[open] summary {
+  margin-bottom: 4px;
+}
+
 @media (max-width: 760px) {
   .formGrid {
     grid-template-columns: 1fr;
   }
   .planDay {
     grid-template-columns: 1fr;
+  }
+  .outfitImages {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .imageFrame,
+  .field input {
+    transition: none;
   }
 }

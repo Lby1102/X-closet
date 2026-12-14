@@ -37,6 +37,8 @@ from typing import Any, Callable, Iterable, Literal, Protocol, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.shared import wardrobe_lexicon
+
 if __package__:  # pragma: no cover - 包内导入
     from .inspirations import (
         InspirationsService,
@@ -337,10 +339,10 @@ def compute_learned_weights(
         for tag in _normalize_tag_list(record.style_tags):
             weights[tag] = weights.get(tag, 0.0) + delta
 
-    avoided = set(_normalize_tag_list(avoid_tags))
+    avoided = _normalize_tag_list(avoid_tags)
     result: dict[str, float] = {}
     for tag, value in weights.items():
-        if tag in avoided:
+        if avoided and wardrobe_lexicon.matches_any([tag], avoided):
             # 显式禁忌优先：不允许学习出正权重（0.0 保留，便于排查）
             result[tag] = 0.0 if value > 0 else value
         elif value != 0:
@@ -351,11 +353,15 @@ def compute_learned_weights(
 def _apply_explicit_priority(
     learned: dict[str, float], avoid_tags: Iterable[str]
 ) -> dict[str, float]:
-    """读取时再次保证“明确禁忌优先”（用户可能刚改过 /preferences）。"""
-    avoided = set(_normalize_tag_list(avoid_tags))
+    """读取时再次保证“明确禁忌优先”（用户可能刚改过 /preferences）。
+
+    ``avoid_tags`` 与 ``learned`` 的键可能语言不同（``白色`` 与 ``white``），
+    因此用衣橱词表做同义/同族比较，而不是精确字符串比较。
+    """
+    avoided = _normalize_tag_list(avoid_tags)
     result: dict[str, float] = {}
     for tag, value in learned.items():
-        if tag in avoided and value > 0:
+        if value > 0 and wardrobe_lexicon.matches_any([tag], avoided):
             result[tag] = 0.0
         else:
             result[tag] = value

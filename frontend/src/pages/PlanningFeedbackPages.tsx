@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, asError, pollJob, resultAs, wardrobe } from '../wardrobe';
 import type { ApiError as ApiErrorType, Garment, Outfit } from '../wardrobe';
-import { FeatureError, OutfitCard, Warnings } from '../components/FeaturePrimitives';
+import { FeatureError, OutfitCard, Warnings, garmentLabel } from '../components/FeaturePrimitives';
 import styles from '../styles/features.module.css';
 
 export function FeedbackPage({ outfits, garments }: { outfits: Outfit[]; garments: Garment[] }) {
@@ -28,9 +28,10 @@ export function FeedbackPage({ outfits, garments }: { outfits: Outfit[]; garment
         setMessage(job.stage || '正在更新偏好记忆…'),
       );
       if (!ctrl.signal.aborted) {
-        setMessage(
-          `反馈已保存，记忆版本 ${String((memory.job.result as { profile_version?: number } | null)?.profile_version ?? '已更新')}`,
+        const version = String(
+          (memory.job.result as { profile_version?: number } | null)?.profile_version ?? '已更新',
         );
+        setMessage(`反馈已保存，之后的推荐会更贴近你的口味（偏好版本 ${version}）。`);
         key.current = crypto.randomUUID();
       }
     } catch (cause) {
@@ -47,24 +48,25 @@ export function FeedbackPage({ outfits, garments }: { outfits: Outfit[]; garment
     <section className="panel" aria-labelledby="feedback-title">
       <header className="panel-header">
         <div>
-          <p className="eyebrow">FEEDBACK / 反馈</p>
+          <p className="eyebrow">反馈</p>
           <h2 id="feedback-title">让搭配越用越合心意</h2>
         </div>
       </header>
-      <p className={styles.muted}>对已生成的搭配选择喜欢或不喜欢，提交后会等待记忆任务结束。</p>
+      <p className={styles.muted}>对已生成的搭配说说喜欢或不喜欢，之后的推荐会据此调整。</p>
       {available.length ? (
         <div className={styles.resultGrid}>
-          {available.map((outfit) => (
+          {available.map((outfit, index) => (
             <OutfitCard
               key={outfit.outfit_id}
               outfit={outfit}
               garments={garments}
+              label={String.fromCharCode(65 + index)}
               onFeedback={(vote) => void feedback(outfit, vote)}
             />
           ))}
         </div>
       ) : (
-        <p className={styles.notice}>还没有可反馈的已保存搭配，请先生成推荐。</p>
+        <p className={styles.notice}>还没有可反馈的搭配，先去「推荐」页生成一套。</p>
       )}
       {message && (
         <p className={styles.notice} role="status">
@@ -173,17 +175,18 @@ export function PlanningPage({
     <section className="panel" aria-labelledby="plan-title">
       <header className="panel-header">
         <div>
-          <p className="eyebrow">PLANNING / 多日规划</p>
+          <p className="eyebrow">多日规划</p>
           <h2 id="plan-title">规划接下来几天的穿搭</h2>
         </div>
       </header>
+      <p className={styles.muted}>按每天的日期和场景生成搭配，并把跨日重复身穿的单品汇总成一份行李清单。</p>
       <div className={styles.formGrid}>
         <label className={styles.field}>
           城市
           <input value={city} onChange={(e) => setCity(e.target.value)} />
         </label>
         <label className={styles.field}>
-          打包单品上限
+          最多带几件
           <input
             type="number"
             min={1}
@@ -252,9 +255,12 @@ export function PlanningPage({
         <>
           <Warnings warnings={result.warnings} />
           <div className={styles.resultGrid}>
-            {result.days.map((day) => (
+            {result.days.map((day, index) => (
               <article className={styles.outfitCard} key={day.date}>
-                <strong>{day.date}</strong>
+                <header className={styles.outfitHead}>
+                  <span className={styles.outfitBadge}>第 {index + 1} 天</span>
+                  <span className={styles.outfitCount}>{day.date}</span>
+                </header>
                 <OutfitCard outfit={day.outfit} garments={garments} />
               </article>
             ))}
@@ -262,8 +268,13 @@ export function PlanningPage({
           <p className={styles.notice}>
             打包清单：
             {result.packing_garment_ids
-              .map((id) => garments.find((g) => g.garment_id === id)?.tags.color ?? id)
+              .map((id) => {
+                const garment = garments.find((g) => g.garment_id === id);
+                return garment ? garmentLabel(garment) : null;
+              })
+              .filter(Boolean)
               .join('、') || '无'}
+            （共 {result.packing_garment_ids.length} 件，上限 {maxItems} 件）
           </p>
         </>
       )}

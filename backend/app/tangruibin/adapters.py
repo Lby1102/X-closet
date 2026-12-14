@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import os
-from typing import Protocol
+from typing import Any, Protocol
 
+from app.shared import wardrobe_lexicon as lexicon
 from app.tangruibin.schemas import Candidate, Garment, Preferences, Profile, RecommendationDraft, ReviewResult, Scene, Tags, Trend, Weather
 
 
@@ -123,8 +124,82 @@ class DemoTrends:
             return [], ["TREND_UNAVAILABLE：趋势查询失败，本次使用衣橱和用户偏好继续推荐。"]
 
 
+#: 场景 -> 搭配思路短句。让同一衣橱在不同场景下的理由不会逐字相同。
+_SCENE_HINTS: dict[str, str] = {
+    "commute": "优先利落、方便走动与久坐办公的简约单品",
+    "business": "优先正式感与利落轮廓，避免过于休闲的单品",
+    "casual": "优先放松舒适的日常单品，弱化正式感",
+}
+
+
+def _resolved_scene(context: dict) -> str | None:
+    """从推荐上下文里取场景值（``request.scene`` 优先，其次 ``context["scene"]``）。"""
+    return lexicon.scene_of(context.get("request"), context.get("scene"))
+
+
+def _garment_label(garment: Any) -> str:
+    """单品的中文描述：``白色上衣`` / ``藏青下装（简约）``。
+
+    颜色与风格都经过词表归一，因此英文标签的衣物也会被描述成中文，
+    理由文案不再随标签语言漂移。
+    """
+    tags = getattr(garment, "tags", None)
+    if tags is None:
+        return "单品"
+    color = lexicon.color_display(getattr(tags, "color", None))
+    category = lexicon.category_display(getattr(tags, "category", None))
+    styles = [
+        lexicon.style_display(style)
+        for style in list(getattr(tags, "style_tags", None) or [])[:1]
+    ]
+    label = f"{color}{category}"
+    return f"{label}（{styles[0]}）" if styles and styles[0] else label
+
+
+def _outfit_reason(
+    weather: Any,
+    picked: list[Any],
+    scene: str | None,
+    *,
+    added_coat: bool,
+) -> str:
+    """生成一套搭配的理由：场景 + 天气 + 选品依据，三段都可读。"""
+    temperature = getattr(weather, "apparent_temp_c", None)
+    rain = getattr(weather, "rain_probability", None)
+    weather_text = []
+    if isinstance(temperature, (int, float)):
+        weather_text.append(f"体感 {temperature:g}℃")
+    if isinstance(rain, (int, float)):
+        weather_text.append(f"降雨 {rain:g}%")
+    garments_text = "、".join(_garment_label(item) for item in picked) or "衣橱单品"
+    coat_text = "，并加一件外套应对降温和降雨" if added_coat else ""
+
+    if scene:
+        hint = _SCENE_HINTS.get(scene, "")
+        head = f"{lexicon.scene_label(scene)}场景"
+        if weather_text:
+            head += f"（{'、'.join(weather_text)}）"
+        if hint:
+            head += f"｜{hint}"
+        return f"{head}：{garments_text}{coat_text}"
+    if weather_text:
+        return f"{'、'.join(weather_text)}：{garments_text}{coat_text}"
+    return f"结合当前天气与偏好：{garments_text}{coat_text}"
+
+
 class RuleBasedStylist:
-    """Local deterministic fallback; replace with the team's multimodal model adapter."""
+    """Local deterministic fallback; replace with the team's multimodal model adapter.
+
+    排序键是三段式 ``(显式偏好, 反馈学习权重, 场景亲和)``：
+
+    * **显式偏好最高**（02：用户明确要求优先）；
+    * **反馈学到的权重次之**（like 越多越靠前，dislike 会把它压下去）；
+    * **场景亲和只在打平时生效** —— 因此「通勤」与「商务」会从同一个衣橱里
+      选出不同的组合，同时又不会盖过用户自己说过的话。
+
+    所有比较都走 :mod:`app.shared.wardrobe_lexicon`，中英文标签可以互相匹配。
+    """
+
     async def propose(self, context: dict, previous_issues: list[dict] | None = None) -> RecommendationDraft:
         items: list[Garment] = context["garments"]
         excluded = {issue.get("garment_id") for issue in (previous_issues or [])}
@@ -134,30 +209,24 @@ class RuleBasedStylist:
                 grouped.setdefault(item.tags.category, []).append(item)
 
         profile = context["profile"]
-        liked = set(profile.explicit.liked_styles)
-        learned = getattr(profile, "learned_weights", {}) or {}
+        liked = [tag for tag in (profile.explicit.liked_styles or []) if str(tag).strip()]
+        learned = dict(getattr(profile, "learned_weights", {}) or {})
+        scene = _resolved_scene(context)
+        weather = context["weather"]
 
-        def preference_rank(garment: Garment) -> tuple[int, float]:
-            tags = garment.tags
-            explicit_score = sum(tag in liked for tag in tags.style_tags)
-            # Memory stores plain, lowercase tag keys. Match each attribute once.
-            attributes = {
-                str(value).strip().lower()
-                for value in (
-                    *tags.style_tags,
-                    getattr(tags, "color", None),
-                    getattr(tags, "pattern", None),
-                    getattr(tags, "fit", None),
-                )
-                if value
-            }
-            learned_score = sum(learned.get(value, 0.0) for value in attributes)
-            return explicit_score, learned_score
+        def preference_rank(garment: Garment) -> tuple[float, float, float]:
+            surfaces = lexicon.garment_surfaces(garment.tags)
+            explicit_score = lexicon.count_matches(liked, surfaces)
+            learned_score = lexicon.weighted_preference_score(learned, surfaces)
+            scene_score = lexicon.scene_affinity(surfaces, scene)
+            return explicit_score, learned_score, scene_score
 
         has_learned_preferences = any(learned.values())
+        has_scene = any(lexicon.scene_affinity(lexicon.garment_surfaces(item.tags), scene)
+                        for item in items)
         for category, garments in grouped.items():
-            # Keep the previous top-only preference ordering until feedback exists.
-            if category == "top" or has_learned_preferences:
+            # 有反馈权重或场景信号时，每个品类都参与排序；否则保持既有行为。
+            if category == "top" or has_learned_preferences or has_scene:
                 garments.sort(key=preference_rank, reverse=True)
 
         tops = grouped.get("top", [])
@@ -166,8 +235,10 @@ class RuleBasedStylist:
             # A one-piece dress may form a complete outfit by itself.
             dresses = grouped.get("dress", [])
             if dresses:
-                return RecommendationDraft(outfits=[{"garment_ids": [dresses[0].garment_id],
-                    "reason": "以衣橱中的连衣裙作为完整搭配，兼顾当前场景与天气。"}])
+                return RecommendationDraft(outfits=[{
+                    "garment_ids": [dresses[0].garment_id],
+                    "reason": _outfit_reason(weather, [dresses[0]], scene, added_coat=False),
+                }])
             return RecommendationDraft(outfits=[])
         ranked = tops
         index = context.get("day_index", None)
@@ -178,26 +249,28 @@ class RuleBasedStylist:
             # Normal recommendation mode: pick best and alternative
             pairings = [(ranked[0], bottoms[0]), (ranked[-1], bottoms[-1])]
         output = []
+        seen: set[tuple[str, ...]] = set()
         for top, bottom in pairings:
-            ids = [top.garment_id, bottom.garment_id]
+            picked: list[Garment] = [top, bottom]
             # Add shoes only in planning mode (day_index present) to match RuleStylist
             if context.get("day_index") is not None:
                 shoes_list = grouped.get("shoes", [])
                 if shoes_list:
-                    shoes = shoes_list[context["day_index"] % len(shoes_list)]
-                    ids.append(shoes.garment_id)
-            coat = next(iter(grouped.get("outerwear", [])), None)
+                    picked.append(shoes_list[context["day_index"] % len(shoes_list)])
             added_coat = False
-            if coat and context["weather"].apparent_temp_c < 14:
-                ids.append(coat.garment_id)
+            coat = next(iter(grouped.get("outerwear", [])), None)
+            if coat and getattr(weather, "apparent_temp_c", 99) < 14:
+                picked.append(coat)
                 added_coat = True
-            if len(output) and ids == output[0]["garment_ids"]:
+            ids = [item.garment_id for item in picked]
+            key = tuple(ids)
+            if key in seen:
                 continue
-            style = "、".join(top.tags.style_tags[:2] + bottom.tags.style_tags[:1]) or "协调"
-            outfit_desc = f"{style}风格组合"
-            if added_coat:
-                outfit_desc += "、外套"
-            output.append({"garment_ids": ids, "reason": f"{outfit_desc}；结合{context['weather'].apparent_temp_c:g}℃天气选择衣物。"})
+            seen.add(key)
+            output.append({
+                "garment_ids": ids,
+                "reason": _outfit_reason(weather, picked, scene, added_coat=added_coat),
+            })
         return RecommendationDraft(outfits=output[:2])
 
 
