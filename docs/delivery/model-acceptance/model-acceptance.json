@@ -1,0 +1,50 @@
+{
+  "generated_at": "2026-12-14T12:37:28+0800",
+  "capabilities": {
+    "recognition": "heuristic",
+    "recommendation": "rule",
+    "context": "rule",
+    "visual_review": "off",
+    "trend_search": "filter",
+    "trend_extraction": "rule",
+    "tryon": "mock",
+    "intent_route": "rule"
+  },
+  "results": [
+    {
+      "capability": "text",
+      "status": "not-configured",
+      "at": "2026-12-14T12:37:28+0800",
+      "hint": "设置 XCLOSET_TEXT_API_KEY / BASE_URL / MODEL"
+    },
+    {
+      "capability": "intent_route",
+      "status": "pass",
+      "at": "2026-12-14T12:37:28+0800",
+      "engine": "rule",
+      "action": "recommend",
+      "arguments": {
+        "city": "上海",
+        "date": "2026-12-15",
+        "scene": "business"
+      },
+      "elapsed_s": 0.0
+    },
+    {
+      "capability": "vision",
+      "status": "not-configured",
+      "at": "2026-12-14T12:37:28+0800",
+      "hint": "设置 XCLOSET_VISION_API_KEY / BASE_URL / MODEL"
+    }
+  ],
+  "config_fingerprint": {
+    "text_base_url": "https://api.openai.com/v1",
+    "text_model": "gpt-4o-mini",
+    "text_key_sha256_8": "",
+    "vision_base_url": "",
+    "vision_model": "",
+    "vision_key_sha256_8": "",
+    "route_keyword_only": false
+  },
+  "verdict": "OFFLINE_ONLY"
+}
