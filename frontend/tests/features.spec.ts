@@ -41,7 +41,7 @@ test('推荐主流程发送真实契约字段、展示结果和 Mock 警告', as
   });
   await page.getByRole('button', { name: '推荐', exact: true }).click();
   await page.getByRole('button', { name: '生成推荐' }).click();
-  await expect(page.getByText('outfit_saved')).toBeVisible();
+  await expect(page.getByText('方案 A')).toBeVisible();
   await expect(page.getByText(/契约占位实现/)).toBeVisible();
   expect(payload).toMatchObject({ city: '上海', scene: 'casual', reference_image_id: null });
   expect((payload as { date: string }).date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -129,7 +129,7 @@ test('偏好读写及反馈 memory job 轮询使用实际字段', async ({ page 
   await expect(page.getByText('TREND_SOURCE_FAILED: demo')).toBeVisible();
   await page.getByRole('button', { name: '推荐', exact: true }).click();
   await page.getByRole('button', { name: '生成推荐' }).click();
-  await expect(page.getByText('outfit_saved')).toBeVisible();
+  await expect(page.getByText('方案 A')).toBeVisible();
   await page.getByRole('button', { name: '反馈', exact: true }).click();
   await page.getByRole('button', { name: '喜欢', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('反馈已保存');
@@ -165,7 +165,7 @@ test('路由返回澄清问题，规划校验日期数组和打包上限', async
     }
     return undefined;
   });
-  await page.getByRole('button', { name: '路由入口' }).click();
+  await page.getByRole('button', { name: '智能助手' }).click();
   await page.getByLabel('需求').fill('帮我搭配');
   await page.getByRole('button', { name: '识别需求' }).click();
   await expect(page.getByText('请问是哪一天？')).toBeVisible();
@@ -209,7 +209,7 @@ test('试穿先上传本人照片并发送搭配、单品字段，图片失败�
   });
   await page.getByRole('button', { name: '推荐', exact: true }).click();
   await page.getByRole('button', { name: '生成推荐' }).click();
-  await expect(page.getByText('outfit_saved')).toBeVisible();
+  await expect(page.getByText('方案 A')).toBeVisible();
   await page.getByRole('button', { name: '试穿', exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles(sample);
   await expect(

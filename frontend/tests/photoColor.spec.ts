@@ -56,7 +56,7 @@ test('Mock 示例：不做手动改色即可确认灰蓝，不写入模拟标签
   const color = page.getByLabel('颜色', { exact: true });
   await expect(color).toHaveValue('灰蓝');
   await expect(color).toHaveAccessibleDescription(/照片像素估算/);
-  await expect(page.getByText('Mock 联调 · 未接入视觉模型')).toBeVisible();
+  await expect(page.getByText('简化识别 · 未接入视觉模型')).toBeVisible();
   const confirm = page.getByRole('button', { name: '确认入库' });
   await confirm.click();
   expect(items).toHaveLength(0); // The Mock category must not silently validate the form.

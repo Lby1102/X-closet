@@ -139,18 +139,23 @@ export function PreferencesPage() {
     <section className="panel" aria-labelledby="preferences-title">
       <header className="panel-header">
         <div>
-          <p className="eyebrow">PREFERENCES / 偏好</p>
+          <p className="eyebrow">偏好</p>
           <h2 id="preferences-title">告诉推荐器你的取舍</h2>
         </div>
       </header>
+      <p className={styles.muted}>喜欢什么、避开什么。中英文写法都认：「简约」和「minimal」算同一个风格。</p>
       <div className={styles.formGrid}>
         <label className={styles.field}>
           喜欢的风格
-          <input value={liked} onChange={(e) => setLiked(e.target.value)} placeholder="通勤，极简" />
+          <input
+            value={liked}
+            onChange={(e) => setLiked(e.target.value)}
+            placeholder="通勤，极简 / minimal"
+          />
         </label>
         <label className={styles.field}>
           想避开的标签
-          <input value={avoid} onChange={(e) => setAvoid(e.target.value)} placeholder="荧光色，紧身" />
+          <input value={avoid} onChange={(e) => setAvoid(e.target.value)} placeholder="荧光色，紧身 / neon" />
         </label>
       </div>
       <div className={styles.actions}>
@@ -165,7 +170,7 @@ export function PreferencesPage() {
       </div>
       <section className={styles.subsection} aria-labelledby="inspiration-title">
         <h3 id="inspiration-title">喜好图</h3>
-        <p className={styles.muted}>保存一张参考图，或按风格采集趋势案例。服务 warning 会原样展示。</p>
+        <p className={styles.muted}>保存一张参考图，或按风格采集趋势案例。</p>
         <div className={styles.formGrid}>
           <label className={styles.field}>
             参考图

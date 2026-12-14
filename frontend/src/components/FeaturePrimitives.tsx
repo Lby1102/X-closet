@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import type { Garment, Outfit } from '../wardrobe';
-import { asError } from '../wardrobe';
+import { asError, categories, warmths } from '../wardrobe';
 import styles from '../styles/features.module.css';
+
+/** 单品的中文短标签，例如「蓝色上衣」「米色外套」——界面里不再出现内部编号。 */
+export function garmentLabel(garment: Garment): string {
+  const style = (garment.tags.style_tags ?? [])[0];
+  const base = `${garment.tags.color}${categories[garment.tags.category]}`;
+  return style ? `${base}（${style}）` : base;
+}
 
 export function FeatureError({ error }: { error: unknown }) {
   const value = asError(error);
@@ -9,8 +16,9 @@ export function FeatureError({ error }: { error: unknown }) {
     <div className={`${styles.notice} ${styles.error}`} role="alert">
       <strong>{value.message}</strong>
       <small>
-        {value.code}
+        错误码 {value.code}
         {value.requestId ? ` · ${value.requestId}` : ''}
+        {value.retryable ? '，可以重试' : ''}
       </small>
     </div>
   );
@@ -43,34 +51,62 @@ export function FallbackImage({ src, alt }: { src?: string | null; alt: string }
 export function OutfitCard({
   outfit,
   garments,
+  label,
   onFeedback,
   onTryOn,
 }: {
   outfit: Outfit;
   garments: Garment[];
+  /** 方案编号（A / B …），由调用方给出；没有就只显示搭配本身。 */
+  label?: string;
   onFeedback?: (action: 'like' | 'dislike') => void;
   onTryOn?: (garmentId: string) => void;
 }) {
   const selected = outfit.garment_ids
     .map((id) => garments.find((garment) => garment.garment_id === id))
     .filter((garment): garment is Garment => Boolean(garment));
+  const summary = selected.map(garmentLabel).join(' · ');
   return (
-    <article className={styles.outfitCard}>
-      <strong>{outfit.outfit_id}</strong>
+    <article className={styles.outfitCard} data-outfit-id={outfit.outfit_id}>
+      <header className={styles.outfitHead}>
+        {label && <span className={styles.outfitBadge}>方案 {label}</span>}
+        <span className={styles.outfitCount}>{selected.length || outfit.garment_ids.length} 件单品</span>
+      </header>
       <div className={styles.outfitImages}>
-        {selected.map((garment) => (
-          <button
-            type="button"
-            key={garment.garment_id}
-            className={styles.imageFrame}
-            onClick={() => onTryOn?.(garment.garment_id)}
-            title={onTryOn ? '选择此单品试穿' : undefined}
-          >
-            <FallbackImage src={garment.image_url} alt={`${garment.tags.color}衣物`} />
-          </button>
-        ))}
+        {selected.map((garment) =>
+          onTryOn ? (
+            <button
+              type="button"
+              key={garment.garment_id}
+              className={styles.imageFrame}
+              onClick={() => onTryOn(garment.garment_id)}
+              title={`用这件${categories[garment.tags.category]}试穿`}
+              aria-label={garmentLabel(garment)}
+            >
+              <FallbackImage src={garment.image_url} alt={`${garment.tags.color}衣物`} />
+            </button>
+          ) : (
+            <div key={garment.garment_id} className={styles.imageFrame} title={garmentLabel(garment)}>
+              <FallbackImage src={garment.image_url} alt={`${garment.tags.color}衣物`} />
+            </div>
+          ),
+        )}
+        {selected.length === 0 && <p className={styles.muted}>这套搭配里的单品已不在当前衣橱中。</p>}
       </div>
-      <p className={styles.muted}>{outfit.reason || '暂无搭配说明'}</p>
+      {summary && <p className={styles.outfitSummary}>{summary}</p>}
+      <p className={styles.reason}>{outfit.reason || '暂无搭配说明'}</p>
+      {selected.some((garment) => garment.tags.warmth) && (
+        <p className={styles.outfitMeta}>
+          厚薄：
+          {selected
+            .filter((garment) => garment.tags.warmth)
+            .map(
+              (garment) =>
+                `${categories[garment.tags.category]}${warmths[garment.tags.warmth as keyof typeof warmths]}`,
+            )
+            .join('、')}
+        </p>
+      )}
       {(onFeedback || onTryOn) && (
         <div className={styles.actions}>
           {onFeedback && (
@@ -83,7 +119,7 @@ export function OutfitCard({
               </button>
             </>
           )}
-          {onTryOn && <span className={styles.muted}>点击图片选择试穿单品</span>}
+          {onTryOn && <span className={styles.muted}>点图片选择试穿的单品</span>}
         </div>
       )}
     </article>
